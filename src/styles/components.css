@@ -1,0 +1,51 @@
+/* ============================================================
+   NEXUS — Shared Component Utility Classes
+   Import in individual CSS Modules via @composes or use directly
+   ============================================================ */
+
+/* ── Card ── */
+.card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.card-elevated {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md);
+}
+
+/* ── Badge ── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--radius-full);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.02em;
+}
+
+.badge-success { background: var(--status-success-bg); color: var(--status-success-fg); }
+.badge-warning { background: var(--status-warning-bg); color: var(--status-warning-fg); }
+.badge-danger  { background: var(--status-danger-bg);  color: var(--status-danger-fg);  }
+.badge-info    { background: var(--status-info-bg);    color: var(--status-info-fg);    }
+.badge-neutral { background: var(--bg-sunken);         color: var(--text-secondary);    }
+
+/* ── Divider ── */
+.divider {
+  height: 1px;
+  background: var(--border-subtle);
+  width: 100%;
+}
+
+/* ── Dot indicator ── */
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.dot-success { background: var(--status-success-fg); }
+.dot-warning { background: var(--status-warning-fg); }
+.dot-danger  { background: var(--status-danger-fg);  }
+.dot-info    { background: var(--brand-primary);     }

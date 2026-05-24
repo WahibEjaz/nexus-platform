@@ -1,0 +1,304 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-height: 70vh;
+}
+
+/* ---- Contact selector ---- */
+.contactSection {
+  max-width: 700px;
+  margin: 0 auto;
+  width: 100%;
+  text-align: center;
+}
+
+.sectionTitle {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-extrabold);
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+  margin-bottom: var(--space-2);
+}
+
+.sectionSub {
+  color: var(--text-secondary);
+  font-size: var(--text-base);
+  margin-bottom: var(--space-6);
+}
+
+.contactGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.contactCard {
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  padding: var(--space-5);
+  cursor: pointer;
+  transition: all var(--transition-base);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  position: relative;
+  text-align: center;
+}
+
+.contactCard:hover {
+  border-color: var(--color-brand-primary);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.selectedCard {
+  border-color: var(--color-brand-primary);
+  background: rgba(124, 92, 252, 0.08);
+}
+
+.contactInfo { display: flex; flex-direction: column; gap: var(--space-1); align-items: center; }
+
+.contactName {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-bold);
+  color: var(--text-primary);
+}
+
+.contactCompany {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  margin-bottom: var(--space-1);
+}
+
+.selectedTick {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--color-brand-primary);
+  color: #fff;
+  font-size: 11px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* ---- Call screen ---- */
+.callScreen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: center;
+}
+
+.remoteVideo {
+  width: 100%;
+  max-width: 800px;
+  aspect-ratio: 16/9;
+  background: #0a0c14;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-color);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.remoteVideoInner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+/* Calling state */
+.callingState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.callingName {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-bold);
+  color: #fff;
+}
+
+.callingLabel {
+  color: rgba(255,255,255,0.5);
+  font-size: var(--text-sm);
+}
+
+.callingDots {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.callingDots span {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--color-brand-primary);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.callingDots span:nth-child(2) { animation-delay: 0.2s; }
+.callingDots span:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.3; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.2); }
+}
+
+/* Active state */
+.activeState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.activeName {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-bold);
+  color: #fff;
+}
+
+.activeCompany {
+  font-size: var(--text-sm);
+  color: rgba(255,255,255,0.5);
+}
+
+.screenShareBadge {
+  background: rgba(124,92,252,0.3);
+  border: 1px solid var(--color-brand-primary);
+  border-radius: var(--radius-full);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-xs);
+  color: #a78bfa;
+  margin-top: var(--space-2);
+}
+
+/* Timer */
+.timer {
+  position: absolute;
+  top: var(--space-4);
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: rgba(255,255,255,0.7);
+  background: rgba(0,0,0,0.4);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+}
+
+/* Local video */
+.localVideo {
+  position: absolute;
+  bottom: var(--space-4);
+  right: var(--space-4);
+  width: 120px;
+  height: 80px;
+  border-radius: var(--radius-lg);
+  border: 2px solid rgba(255,255,255,0.2);
+  overflow: hidden;
+  background: #1a1e2a;
+}
+
+.localVideoInner {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1a1e2a;
+}
+
+.localVideoOff {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1a1e2a;
+  color: rgba(255,255,255,0.4);
+  font-size: var(--text-xs);
+}
+
+/* Controls */
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.controlBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all var(--transition-base);
+  font-size: 22px;
+  min-width: 80px;
+}
+
+.controlBtn span {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+}
+
+.controlBtn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-color-strong);
+}
+
+.controlOff {
+  background: rgba(239,68,68,0.1);
+  border-color: rgba(239,68,68,0.3);
+}
+
+.controlActive {
+  background: rgba(124,92,252,0.15);
+  border-color: var(--color-brand-primary);
+}
+
+.endBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-5);
+  background: var(--color-danger);
+  border: none;
+  border-radius: var(--radius-lg);
+  color: #fff;
+  cursor: pointer;
+  transition: all var(--transition-base);
+  font-size: 22px;
+  min-width: 80px;
+}
+
+.endBtn span {
+  font-size: var(--text-xs);
+  font-family: var(--font-body);
+}
+
+.endBtn:hover { opacity: 0.85; transform: scale(1.05); }

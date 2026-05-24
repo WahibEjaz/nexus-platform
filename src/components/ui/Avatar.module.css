@@ -1,0 +1,18 @@
+.avatar {
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: var(--weight-bold);
+}
+
+.sm  { width: 28px; height: 28px; font-size: 11px; }
+.md  { width: 36px; height: 36px; font-size: 13px; }
+.lg  { width: 48px; height: 48px; font-size: 16px; }
+.xl  { width: 64px; height: 64px; font-size: 20px; }
+
+.img { width: 100%; height: 100%; object-fit: cover; }
+.initials { letter-spacing: 0.02em; }
