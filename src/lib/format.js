@@ -19,8 +19,15 @@ export function ago(iso) {
   return 'just now'
 }
 
+export const fileSize = bytes => (bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`)
+
+export const initials = name => name.trim().split(/\s+/).map(word => [...word][0]).filter((_, i, all) => i === 0 || i === all.length - 1).join('').toUpperCase()
+
+export const withoutPdf = name => name.replace(/\.pdf$/i, '')
+
 export const documentStatus = doc => {
-  if (doc.status !== 'review') return doc.status
+  if (doc.status === 'draft') return 'draft'
+  if (doc.status === 'signed') return 'signed'
   const count = Object.keys(doc.signatures).length
-  return count ? `${count} of ${doc.parties.length} signed` : 'in review'
+  return count ? `${count} of ${Object.keys(doc.parties).length} signed` : 'to sign'
 }

@@ -1,23 +1,17 @@
 .page { display: flex; flex-direction: column; gap: var(--space-5); }
 
-.roleBanner { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4) var(--space-5); border: 1px solid; border-radius: var(--radius-lg); color: var(--text-secondary); }
-.roleBanner svg { flex-shrink: 0; }
-.roleBanner b { color: var(--text-primary); }
-.investor { background: var(--color-investor-light); border-color: var(--color-investor-border); }
-.investor svg { color: var(--color-investor-text); }
-.entrepreneur { background: var(--color-entrepreneur-light); border-color: var(--color-entrepreneur-border); }
-.entrepreneur svg { color: var(--color-entrepreneur-text); }
+.demoNote { padding: var(--space-4) var(--space-5); border: 1px solid var(--border-control); border-radius: var(--radius-lg); background: var(--bg-elevated); }
 
 .grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); align-items: start; }
 .fullWidth { grid-column: 1 / -1; }
 
 .form { display: flex; flex-direction: column; gap: var(--space-4); }
+.plain { border: 0; display: contents; }
 .rules { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-1) var(--space-3); margin-top: var(--space-3); font-size: var(--text-sm); color: var(--text-tertiary); }
 .rules li { display: flex; align-items: center; gap: 6px; }
 .rules svg { opacity: 0.35; flex-shrink: 0; }
 .rules .met { color: var(--color-success-text); }
 .rules .met svg { opacity: 1; }
-.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .note { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--color-success-text); }
 .note:empty { display: none; }
 

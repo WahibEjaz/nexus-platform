@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useData } from '../../data/DataContext'
+import { withoutPdf } from '../../lib/format'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import styles from './Documents.module.css'
@@ -48,13 +49,22 @@ export function SignaturePad({ doc, onClose }) {
     setDrawn(false)
   }
 
-  const sign = image => { signDocument(doc, image); onClose() }
+  const sign = mark => { signDocument(doc, mark); onClose() }
+
+  // A smaller picture is enough, and quicker to save
+  const drawing = () => {
+    const small = document.createElement('canvas')
+    small.width = 480
+    small.height = Math.round(480 * canvas.current.height / canvas.current.width)
+    small.getContext('2d').drawImage(canvas.current, 0, 0, small.width, small.height)
+    return small.toDataURL('image/png')
+  }
 
   return (
-    <Modal title={`Sign ${doc.name.replace(/\.\w+$/, '')}`} onClose={onClose} footer={
+    <Modal title={`Sign ${withoutPdf(doc.name)}`} onClose={onClose} footer={
       <>
         <Button variant="secondary" onClick={() => sign('typed')}>Use my typed name</Button>
-        <Button disabled={!drawn} onClick={() => sign(canvas.current.toDataURL('image/png'))}>Sign document</Button>
+        <Button disabled={!drawn} onClick={() => sign(drawing())}>Sign document</Button>
       </>
     }>
       <div className={styles.signHead}>

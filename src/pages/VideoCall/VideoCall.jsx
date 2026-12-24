@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { Check, Microphone, MicrophoneSlash, MonitorArrowUp, PhoneDisconnect, VideoCamera, VideoCameraSlash } from '@phosphor-icons/react'
 import { useAuth } from '../../context/AuthContext'
-import { CONTACTS } from '../../data/seed'
+import { useCall } from '../../context/CallContext'
+import { useData } from '../../data/DataContext'
+import { Invite } from '../../components/Invite'
 import { Avatar } from '../../components/ui/Avatar'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -9,142 +12,122 @@ import styles from './VideoCall.module.css'
 
 const clock = seconds => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 
-// Shows a camera or screen stream
-function Video({ stream, className, label }) {
-  const ref = useRef(null)
-  useEffect(() => { ref.current.srcObject = stream }, [stream])
-  return <video ref={ref} className={className} aria-label={label} autoPlay playsInline muted />
+function Timer({ since }) {
+  const [seconds, setSeconds] = useState(() => Math.round((Date.now() - since) / 1000))
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds(Math.round((Date.now() - since) / 1000)), 1000)
+    return () => clearInterval(timer)
+  }, [since])
+  return <div className={styles.timer}>{clock(seconds)}</div>
 }
 
-function Call({ contact, onEnd }) {
+// Shows a camera or a screen. The sound of a call is played by CallBar.
+function Video({ stream, ...props }) {
+  const ref = useRef(null)
+  useEffect(() => { ref.current.srcObject = stream }, [stream])
+  return <video ref={ref} autoPlay playsInline muted {...props} />
+}
+
+const PHASES = { starting: 'Starting your camera', ringing: 'Calling', connecting: 'Connecting' }
+
+function CallScreen() {
   const { user } = useAuth()
-  const [answered, setAnswered] = useState(false)
-  const [seconds, setSeconds] = useState(0)
-  const [camera, setCamera] = useState(null) // the stream from this device
-  const [screen, setScreen] = useState(null)
-  const [cameraOn, setCameraOn] = useState(true)
-  const [micOn, setMicOn] = useState(true)
-  const [problem, setProblem] = useState('')
-  const screenRef = useRef(null)
+  const { live, person } = useData()
+  const { call, hangUp, toggleCamera, toggleMic, share } = useCall()
+  const other = person(call.with)
+  const on = call.phase === 'on'
+  const showThem = on && call.stream && (call.theirs.camera || call.theirs.screen)
+  const canCamera = Boolean(call.camera?.getVideoTracks().length)
+  const canTalk = Boolean(call.camera?.getAudioTracks().length)
 
-  // Ask for the camera when the call starts, and always give it back when it ends
-  useEffect(() => {
-    let stream
-    let ended = false
-    navigator.mediaDevices?.getUserMedia({ video: true, audio: true })
-      .then(found => {
-        if (ended) { found.getTracks().forEach(t => t.stop()); return }
-        stream = found
-        setCamera(found)
-      })
-      .catch(() => { if (!ended) setProblem('Your camera is off or blocked, so you see your initials instead.') })
-    const answer = setTimeout(() => setAnswered(true), 2000)
-    return () => {
-      ended = true
-      clearTimeout(answer)
-      stream?.getTracks().forEach(t => t.stop())
-      screenRef.current?.getTracks().forEach(t => t.stop())
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!answered) return
-    const timer = setInterval(() => setSeconds(s => s + 1), 1000)
-    return () => clearInterval(timer)
-  }, [answered])
-
-  useEffect(() => { camera?.getVideoTracks().forEach(t => { t.enabled = cameraOn }) }, [camera, cameraOn])
-  useEffect(() => { camera?.getAudioTracks().forEach(t => { t.enabled = micOn }) }, [camera, micOn])
-
-  const stopSharing = useCallback(() => {
-    screenRef.current?.getTracks().forEach(t => t.stop())
-    screenRef.current = null
-    setScreen(null)
-  }, [])
-
-  const share = async () => {
-    if (screen) { stopSharing(); return }
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({ video: true })
-      stream.getVideoTracks()[0].addEventListener('ended', stopSharing) // stopped from the browser's own bar
-      screenRef.current = stream
-      setScreen(stream)
-    } catch { /* the person closed the picker */ }
-  }
+  let note = 'The call goes straight from your browser to theirs. It is not recorded.'
+  if (!live) note = `${other.name.split(' ')[0]} is simulated in the demo. Your camera stays on this device.`
+  if (call.phase !== 'starting' && !canCamera) note = `Your camera is off or blocked, so ${live ? 'they see' : 'you see'} your initials instead.`
 
   return (
     <div className={styles.callScreen}>
       <div className={styles.remoteVideo}>
-        {screen
-          ? <Video stream={screen} className={styles.screen} label="The screen you are sharing" />
-          : (
-            <div className={styles.person}>
-              <Avatar initials={contact.avatar} role={contact.role} size="xl" />
-              <div className={styles.name}>{contact.name}</div>
-              <div className={styles.state} role="status">{answered ? contact.company : 'Calling'}{!answered && <span className={styles.dots}><i /><i /><i /></span>}</div>
-            </div>
-          )}
-        {answered && <div className={styles.timer}>{clock(seconds)}</div>}
+        {showThem && <Video stream={call.stream} className={call.theirs.screen ? styles.screen : styles.face} aria-label={call.theirs.screen ? `The screen of ${other.name}` : `The camera of ${other.name}`} />}
+        {!showThem && (
+          <div className={styles.person}>
+            <Avatar initials={other.avatar} role={other.role} size="xl" />
+            <div className={styles.name}>{other.name}</div>
+            <div className={styles.state} role="status">{PHASES[call.phase] ?? other.company}{!on && <span className={styles.dots}><i /><i /><i /></span>}</div>
+          </div>
+        )}
+        {call.startedAt && <Timer since={call.startedAt} />}
+        {on && !call.theirs.mic && <div className={styles.muted}><MicrophoneSlash size={16} /> {other.name.split(' ')[0]} is muted</div>}
         <div className={styles.localVideo}>
-          {camera && cameraOn
-            ? <Video stream={camera} label="Your camera" />
-            : <Avatar initials={user.avatar} role={user.role} size="lg" />}
+          {call.screen
+            ? <Video stream={call.screen} className={styles.myScreen} aria-label="The screen you are sharing" />
+            : canCamera && call.cameraOn
+              ? <Video stream={call.camera} aria-label="Your camera" />
+              : <Avatar initials={user.avatar} role={user.role} size="lg" />}
         </div>
       </div>
 
       <div className={styles.controls}>
-        <button type="button" className={styles.controlBtn} aria-pressed={!micOn} onClick={() => setMicOn(on => !on)}>
-          {micOn ? <Microphone size={24} /> : <MicrophoneSlash size={24} />} {micOn ? 'Mute' : 'Unmute'}
+        <button type="button" className={styles.controlBtn} disabled={!canTalk} aria-pressed={!call.micOn} onClick={toggleMic}>
+          {call.micOn ? <Microphone size={24} /> : <MicrophoneSlash size={24} />} {call.micOn ? 'Mute' : 'Unmute'}
         </button>
-        <button type="button" className={styles.controlBtn} aria-pressed={!cameraOn} onClick={() => setCameraOn(on => !on)}>
-          {cameraOn ? <VideoCamera size={24} /> : <VideoCameraSlash size={24} />} {cameraOn ? 'Stop camera' : 'Start camera'}
+        <button type="button" className={styles.controlBtn} disabled={!canCamera} aria-pressed={!call.cameraOn} onClick={toggleCamera}>
+          {call.cameraOn ? <VideoCamera size={24} /> : <VideoCameraSlash size={24} />} {call.cameraOn ? 'Stop camera' : 'Start camera'}
         </button>
         {navigator.mediaDevices?.getDisplayMedia && (
-          <button type="button" className={styles.controlBtn} aria-pressed={Boolean(screen)} onClick={share}>
-            <MonitorArrowUp size={24} /> {screen ? 'Stop sharing' : 'Share screen'}
+          <button type="button" className={styles.controlBtn} disabled={!on} aria-pressed={Boolean(call.screen)} onClick={share}>
+            <MonitorArrowUp size={24} /> {call.screen ? 'Stop sharing' : 'Share screen'}
           </button>
         )}
-        <button type="button" className={[styles.controlBtn, styles.endBtn].join(' ')} onClick={() => onEnd(answered ? seconds : null)}>
-          <PhoneDisconnect size={24} /> {answered ? 'End call' : 'Cancel'}
+        <button type="button" className={[styles.controlBtn, styles.endBtn].join(' ')} onClick={hangUp}>
+          <PhoneDisconnect size={24} /> {on ? 'End call' : 'Cancel'}
         </button>
       </div>
-      <p className={styles.note}>{problem} {contact.name.split(' ')[0]} is simulated. Your camera stays on this device.</p>
+      <p className={styles.note}>{note}</p>
     </div>
   )
 }
 
-export function VideoCall() {
-  const { user } = useAuth()
-  const people = CONTACTS.filter(c => c.name !== user.name)
-  const [selected, setSelected] = useState(people[0])
-  const [calling, setCalling] = useState(false)
-  const [last, setLast] = useState('')
+function howItEnded({ reason, seconds }, name) {
+  if (seconds !== null) return `${reason === 'lost' ? 'The connection was lost. ' : ''}Your call with ${name} lasted ${clock(seconds)}.`
+  return {
+    declined: `${name} declined the call.`,
+    missed: `${name} did not answer.`,
+    busy: `${name} is in another call.`,
+    blocked: 'The two networks could not connect. Try again on another Wi-Fi or with mobile data.',
+    lost: 'The connection was lost.',
+  }[reason] ?? 'Call cancelled.'
+}
 
-  if (calling) {
-    return <Call contact={selected} onEnd={seconds => {
-      setCalling(false)
-      setLast(seconds === null ? 'Call cancelled.' : `Your call with ${selected.name} lasted ${clock(seconds)}.`)
-    }} />
-  }
+export function VideoCall() {
+  const { live, others, person } = useData()
+  const { call, last, start } = useCall()
+  const { state } = useLocation()
+  const [chosen, setChosen] = useState(state?.call)
+
+  if (call) return <CallScreen />
+
+  const selected = others.find(p => p.id === chosen) ?? others[0]
+  if (!selected) return <Invite />
 
   return (
     <div className={styles.contactSection}>
       <h2 className={styles.sectionTitle}>Who do you want to call?</h2>
-      <p role="status" className={styles.sectionSub}>{last || 'Your browser will ask to use the camera and microphone.'}</p>
+      <p role="status" className={styles.sectionSub}>{last ? howItEnded(last, person(last.with).name) : 'Your browser will ask to use the camera and microphone.'}</p>
       <fieldset className={styles.contactGrid}>
-        <legend className={styles.hiddenLegend}>People</legend>
-        {people.map(c => (
-          <label key={c.id} className={styles.contactCard}>
-            <input type="radio" name="contact" checked={selected.id === c.id} onChange={() => setSelected(c)} />
-            <Avatar initials={c.avatar} role={c.role} size="lg" />
-            <span className={styles.contactName}>{c.name}</span>
-            <span className={styles.contactCompany}>{c.company}</span>
-            <Badge variant={c.role}>{c.role}</Badge>
+        <legend className="sr-only">People</legend>
+        {others.map(p => (
+          <label key={p.id} className={styles.contactCard}>
+            <input type="radio" name="contact" checked={selected.id === p.id} onChange={() => setChosen(p.id)} />
+            <Avatar initials={p.avatar} role={p.role} size="lg" />
+            <span className={styles.contactName}>{p.name}</span>
+            <span className={styles.contactCompany}>{p.company}</span>
+            {live ? <Badge variant={p.online ? 'success' : 'default'}>{p.online ? 'Online' : 'Offline'}</Badge> : <Badge variant={p.role}>{p.role}</Badge>}
             <span className={styles.selectedTick}><Check size={12} weight="bold" /></span>
           </label>
         ))}
       </fieldset>
-      <Button size="lg" onClick={() => setCalling(true)}><VideoCamera size={22} /> Call {selected.name}</Button>
+      <Button size="lg" disabled={!selected.online} onClick={() => start(selected.id)}><VideoCamera size={22} /> Call {selected.name}</Button>
+      {!selected.online && <p className={styles.offline}>{selected.name.split(' ')[0]} is not on Nexus right now. Ask for a meeting in the calendar.</p>}
     </div>
   )
 }

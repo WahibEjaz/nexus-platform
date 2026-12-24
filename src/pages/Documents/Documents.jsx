@@ -1,97 +1,164 @@
 import { useEffect, useRef, useState } from 'react'
 import { DownloadSimple, FileText, PaperPlaneTilt, PenNib, SealCheck, UploadSimple } from '@phosphor-icons/react'
 import { useAuth } from '../../context/AuthContext'
-import { getFile, useData } from '../../data/DataContext'
-import { day, documentStatus } from '../../lib/format'
-import { downloadPdf, INTRO, TERMS } from '../../lib/documentText'
+import { useData } from '../../data/DataContext'
+import { day, documentStatus, fileSize, withoutPdf } from '../../lib/format'
+import { checkPdf, download, signedPdf } from '../../lib/pdf'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { Field } from '../../components/ui/Field'
+import { Modal } from '../../components/ui/Modal'
+import { PdfView } from './PdfView'
 import { SignaturePad } from './SignaturePad'
 import styles from './Documents.module.css'
 
 const VARIANTS = { draft: 'default', review: 'info', signed: 'success' }
+const LIMIT = 3 * 1024 * 1024
 
-function Page({ doc }) {
-  const file = getFile(doc.id)
-  const title = doc.name.replace(/\.\w+$/, '')
+function SendDialog({ doc, onClose }) {
+  const { others, sendDocument } = useData()
+  const [to, setTo] = useState(others[0]?.id ?? '')
+
+  const submit = event => {
+    event.preventDefault()
+    sendDocument(doc, to)
+    onClose()
+  }
 
   return (
-    <div className={styles.pdfPreview} tabIndex={0} role="region" aria-label={`Preview of ${title}`}>
-      <div className={styles.pdfPage}>
-        <h3 className={styles.pdfTitle}>{title}</h3>
-        {doc.uploaded ? (
-          <p className={styles.pdfText}>
-            {file
-              ? <>Your file never leaves this device. <a href={file} target="_blank" rel="noreferrer">Open {doc.name}</a></>
-              : 'Your file was only kept until the page was reloaded, because this demo has no server.'}
-          </p>
-        ) : (
-          <>
-            <p className={styles.pdfText}>{INTRO}</p>
-            <h4 className={styles.pdfSection}>Terms</h4>
-            <ol className={styles.pdfText}>{TERMS.map(term => <li key={term}>{term}</li>)}</ol>
-          </>
+    <Modal title={`Send ${withoutPdf(doc.name)}`} onClose={onClose} footer={
+      <>
+        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="submit" form="send" disabled={!to}>Send</Button>
+      </>
+    }>
+      {others.length === 0
+        ? <p>Nobody else is on Nexus yet. Invite them first, then send this.</p>
+        : (
+          <form id="send" onSubmit={submit}>
+            <Field label="Who signs it with you?" hint="They can read it as soon as you send it.">
+              {p => <select {...p} value={to} onChange={e => setTo(e.target.value)}>{others.map(o => <option key={o.id} value={o.id}>{o.name}, {o.company}</option>)}</select>}
+            </Field>
+          </form>
         )}
-        <div className={styles.pdfSignArea}>
-          {doc.parties.map(name => {
-            const mark = doc.signatures[name]
-            return (
-              <div key={name} className={styles.pdfSignBox}>
-                <div className={styles.pdfMark}>
-                  {mark?.startsWith('data:') && <img src={mark} alt={`Signature of ${name}`} />}
-                  {mark === 'typed' && <span className={styles.pdfSignature}>{name}</span>}
-                </div>
-                <div className={styles.pdfSignLabel}>{name}</div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
+    </Modal>
+  )
+}
+
+function Signatures({ doc }) {
+  const { person } = useData()
+  return (
+    <div className={styles.signatures}>
+      {Object.keys(doc.parties).map(id => {
+        const signature = doc.signatures[id]
+        const { name } = person(id)
+        return (
+          <div key={id}>
+            <div className={styles.mark}>
+              {signature?.mark === 'typed' && <span className={styles.typed}>{name}</span>}
+              {signature && signature.mark !== 'typed' && <img src={signature.mark} alt={`Signature of ${name}`} />}
+            </div>
+            <div className={styles.signer}>{name}<small>{signature ? `Signed ${day(signature.at)}` : 'Not signed yet'}</small></div>
+          </div>
+        )
+      })}
     </div>
   )
 }
 
-export function Documents() {
+function OpenDocument({ doc }) {
   const { user } = useAuth()
-  const { documents, uploadDocuments, submitDocument } = useData()
+  const { getFile, person } = useData()
+  const [file, setFile] = useState({ id: null, bytes: null, failed: false })
+  const [dialog, setDialog] = useState(null) // 'send' or 'sign'
+  const [problem, setProblem] = useState('')
+
+  useEffect(() => {
+    let left = false
+    getFile(doc.id)
+      .then(bytes => { if (!left) setFile({ id: doc.id, bytes, failed: !bytes }) })
+      .catch(() => { if (!left) setFile({ id: doc.id, bytes: null, failed: true }) })
+    return () => { left = true }
+  }, [doc.id, getFile])
+
+  const ready = file.id === doc.id && file.bytes
+  const signed = Boolean(doc.signatures[user.id])
+  const waitingFor = Object.keys(doc.parties).find(id => !doc.signatures[id])
+
+  const save = async () => {
+    setProblem('')
+    try {
+      if (doc.status === 'signed') download(await signedPdf(file.bytes, doc, person), `${withoutPdf(doc.name)} (signed).pdf`)
+      else download(file.bytes, doc.name)
+    } catch { setProblem('The signed copy could not be made.') }
+  }
+
+  return (
+    <Card title={doc.name} action={<Badge variant={VARIANTS[doc.status]}>{documentStatus(doc)}</Badge>}>
+      {ready && <PdfView key={doc.id} bytes={file.bytes} title={doc.name} />}
+      {!ready && <div className={styles.pdfPreview}><p className={styles.pdfNote} role="status">{file.failed && file.id === doc.id ? 'This file is not available any more.' : 'Opening the document'}</p></div>}
+      {doc.status !== 'draft' && <Signatures doc={doc} />}
+      {problem && <p className={styles.problem} role="alert">{problem}</p>}
+      <div className={styles.previewActions}>
+        {doc.status === 'signed' && <p className={styles.done}><SealCheck size={20} weight="fill" /> Everyone has signed</p>}
+        {doc.status === 'review' && signed && <p className={styles.waiting}>You signed. Waiting for {person(waitingFor).name}.</p>}
+        <Button variant="secondary" disabled={!ready} onClick={save}><DownloadSimple size={18} /> {doc.status === 'signed' ? 'Download signed copy' : 'Download'}</Button>
+        {doc.status === 'draft' && <Button onClick={() => setDialog('send')}><PaperPlaneTilt size={18} /> Send for signing</Button>}
+        {doc.status === 'review' && !signed && <Button onClick={() => setDialog('sign')}><PenNib size={18} /> Sign document</Button>}
+      </div>
+      {dialog === 'send' && <SendDialog doc={doc} onClose={() => setDialog(null)} />}
+      {dialog === 'sign' && <SignaturePad doc={doc} onClose={() => setDialog(null)} />}
+    </Card>
+  )
+}
+
+export function Documents() {
+  const { documents, addDocument } = useData()
   const [openId, setOpenId] = useState(null)
-  const [signing, setSigning] = useState(false)
   const [dragging, setDragging] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const input = useRef(null)
   const preview = useRef(null)
   const doc = documents.find(d => d.id === openId)
 
-  // On phones the preview is under the list, so go to it
+  // On phones the document is under the list, so go to it
   useEffect(() => {
     if (openId && window.innerWidth <= 900) preview.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [openId])
 
-  const upload = files => {
-    const list = [...files].filter(f => /\.(pdf|docx?)$/i.test(f.name))
-    setProblem(list.length < files.length ? 'Only PDF and Word files can be added.' : '')
-    if (list.length) setOpenId(uploadDocuments(list).id)
+  const upload = async file => {
+    if (!file) return
+    setProblem('')
+    if (file.size > LIMIT) { setProblem(`${file.name} is ${fileSize(file.size)}. The limit is 3 MB.`); return }
+    setBusy(true)
+    const bytes = new Uint8Array(await file.arrayBuffer())
+    try {
+      await checkPdf(bytes)
+      const id = await addDocument(file.name.slice(0, 120), bytes)
+      if (id) setOpenId(id)
+    } catch { setProblem(`${file.name} is not a PDF, or it is locked with a password.`) }
+    setBusy(false)
   }
-
-  const signed = doc?.signatures[user.name]
 
   return (
     <div className={styles.layout}>
       <div className={styles.left}>
-        <button type="button" className={[styles.uploadZone, dragging ? styles.dragOver : ''].join(' ')}
+        <button type="button" className={[styles.uploadZone, dragging ? styles.dragOver : ''].join(' ')} disabled={busy}
           onClick={() => input.current.click()}
           onDragOver={e => { e.preventDefault(); setDragging(true) }}
           onDragLeave={() => setDragging(false)}
-          onDrop={e => { e.preventDefault(); setDragging(false); upload(e.dataTransfer.files) }}>
+          onDrop={e => { e.preventDefault(); setDragging(false); upload(e.dataTransfer.files[0]) }}>
           <UploadSimple size={28} />
-          <b>Add a document</b>
-          <span>Drop a PDF or Word file here, or click to choose one</span>
+          <b>{busy ? 'Uploading' : 'Add a document'}</b>
+          <span>Drop a PDF here, or click to choose one. Up to 3 MB.</span>
         </button>
-        <input ref={input} type="file" accept=".pdf,.doc,.docx" multiple hidden onChange={e => { upload(e.target.files); e.target.value = '' }} />
+        <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={e => { upload(e.target.files[0]); e.target.value = '' }} />
         {problem && <p className={styles.problem} role="alert">{problem}</p>}
 
         <Card title="Documents">
+          {documents.length === 0 && <p className={styles.waiting}>No documents yet.</p>}
           <ul className={styles.docList}>
             {documents.map(d => (
               <li key={d.id}>
@@ -99,7 +166,7 @@ export function Documents() {
                   <FileText size={22} className={styles.docIcon} />
                   <span className={styles.docInfo}>
                     <span className={styles.docName}>{d.name}</span>
-                    <span className={styles.docMeta}>{d.size}, {day(d.date)}</span>
+                    <span className={styles.docMeta}>{d.size ? `${fileSize(d.size)}, ` : ''}{day(d.date)}</span>
                   </span>
                   <Badge variant={VARIANTS[d.status]}>{documentStatus(d)}</Badge>
                 </button>
@@ -110,31 +177,13 @@ export function Documents() {
       </div>
 
       <div className={styles.right} ref={preview}>
-        {!doc && (
+        {doc ? <OpenDocument key={doc.id} doc={doc} /> : (
           <div className={styles.emptyState}>
             <FileText size={48} weight="duotone" />
             <p>Choose a document to read and sign it.</p>
           </div>
         )}
-        {doc && (
-          <Card title={doc.name} action={<Badge variant={VARIANTS[doc.status]}>{documentStatus(doc)}</Badge>}>
-            <Page doc={doc} />
-            <div className={styles.previewActions}>
-              {doc.status === 'draft' && <Button onClick={() => submitDocument(doc)}><PaperPlaneTilt size={18} /> Send for review</Button>}
-              {doc.status === 'review' && !signed && <Button onClick={() => setSigning(true)}><PenNib size={18} /> Sign document</Button>}
-              {doc.status === 'review' && signed && <p className={styles.waiting}>You signed. Waiting for {doc.parties.find(p => !doc.signatures[p])}, use Switch role to sign as them.</p>}
-              {doc.status === 'signed' && (
-                <>
-                  <p className={styles.done}><SealCheck size={20} weight="fill" /> Everyone has signed</p>
-                  {!doc.uploaded && <Button variant="secondary" onClick={() => downloadPdf(doc)}><DownloadSimple size={18} /> Download PDF</Button>}
-                </>
-              )}
-            </div>
-          </Card>
-        )}
       </div>
-
-      {signing && doc && <SignaturePad doc={doc} onClose={() => setSigning(false)} />}
     </div>
   )
 }

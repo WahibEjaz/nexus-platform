@@ -23,13 +23,13 @@ const SECTIONS = [
 ]
 
 export function Sidebar({ collapsed, onToggle, menuOpen, onClose }) {
-  const { user, logout, switchRole } = useAuth()
+  const { user, isDemo, logout, switchRole } = useAuth()
   const { meetings, documents, reset } = useData()
 
   // How many things are waiting for this person
   const waiting = {
-    '/calendar': meetings.filter(m => m.status === 'pending' && m.to === user.name).length,
-    '/documents': documents.filter(d => d.status === 'review' && !d.signatures[user.name]).length,
+    '/calendar': meetings.filter(m => m.status === 'pending' && m.to === user.id).length,
+    '/documents': documents.filter(d => d.status === 'review' && !d.signatures[user.id]).length,
   }
 
   const RoleIcon = user.role === 'investor' ? Briefcase : RocketLaunch
@@ -53,7 +53,7 @@ export function Sidebar({ collapsed, onToggle, menuOpen, onClose }) {
           {!collapsed && (
             <div className={styles.roleInfo}>
               <div className={styles.roleName}>{user.name}</div>
-              <div className={styles.roleLabel}>{user.role}</div>
+              <div className={styles.roleLabel}>{isDemo ? `${user.role}, demo` : user.company}</div>
             </div>
           )}
         </div>
@@ -78,9 +78,11 @@ export function Sidebar({ collapsed, onToggle, menuOpen, onClose }) {
 
         <div className={styles.footer}>
           {[
-            { label: 'Switch role', Icon: Swap, onClick: switchRole },
-            { label: 'Reset demo data', Icon: ArrowCounterClockwise, onClick: reset },
-            { label: 'Log out', Icon: SignOut, onClick: logout },
+            ...(isDemo ? [
+              { label: 'Switch role', Icon: Swap, onClick: switchRole },
+              { label: 'Reset demo data', Icon: ArrowCounterClockwise, onClick: reset },
+            ] : []),
+            { label: isDemo ? 'Leave the demo' : 'Log out', Icon: SignOut, onClick: logout },
           ].map(({ label, Icon, onClick }) => (
             <button key={label} type="button" className={styles.navItem} title={collapsed ? label : undefined} onClick={() => { onClick(); onClose() }}>
               <Icon size={20} className={styles.navIcon} aria-hidden="true" />

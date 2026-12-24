@@ -2,28 +2,26 @@
 
 A web app where investors and founders run a deal together: they plan meetings, talk on video, sign documents and follow the money.
 
-**Live demo:** https://nexus-platform-beige.vercel.app
+**Live:** https://nexus-platform-beige.vercel.app
 
-Pick a role on the login page, or use the form:
+Create an account and work with other members, or press **Investor** or **Entrepreneur** under "try the demo" to look around without one.
 
-| Role         | Email              | Password    |
-|--------------|--------------------|-------------|
-| Investor     | investor@nexus.com | password123 |
-| Entrepreneur | founder@nexus.com  | password123 |
+## What you can do
 
-## What you can try
+- **Calendar:** ask someone for a meeting. They accept or decline, and both calendars change right away.
+- **Video call:** call a member from the browser, share your screen, and keep talking while you open other pages.
+- **Documents:** upload a PDF up to 3 MB, send it to someone, and sign it by drawing or typing. When both have signed, the PDF you download has a page with the signatures.
+- **Payments:** founders open a funding round and investors put test money in it. The balance and the round change for both sides.
+- **Security:** change your password, use a code from an authenticator app, and log out other devices.
 
-- **Calendar:** ask for a meeting as one person, use Switch role, then accept or decline it as the other.
-- **Documents:** upload a file, send it for review, draw a signature, and download the signed PDF once both sides have signed.
-- **Payments:** move money between companies. The balance, the history and the funding round all change with it.
-- **Video call:** uses your real camera, microphone and screen sharing. The person you call is simulated.
-- **Security:** set up two-step login with a real authenticator app.
+It works on phones and in dark mode.
 
-Everything works on phones and in dark mode.
+## Good to know
 
-## What is simulated
-
-This is a front-end project with no server. The data is saved in your own browser and the money is not real. Passwords are never stored, so changing one only checks it. A file you upload stays on your device until you reload the page.
+- The money is test money. No payment is ever made.
+- Calls go directly from one browser to the other. Some office and mobile networks block that, and then the call does not connect.
+- The code from the authenticator app is checked in the browser, so it is a second step for the person and not a server rule.
+- The demo runs on sample data saved in your own browser, and the person you call there is simulated.
 
 ## Run it
 
@@ -36,8 +34,12 @@ npm run dev
 
 Then open http://localhost:5173.
 
+To use your own Firebase project, turn on Email/Password login and a Realtime Database, put your config in `src/data/firebase.js`, and publish `database.rules.json` as the database rules.
+
+To test without touching a real database, start the Firebase emulator and run `VITE_EMULATOR=1 npm run dev`.
+
 ## Built with
 
-React 19, React Router, Vite, CSS Modules, FullCalendar, jsPDF, qrcode and Phosphor icons. It is hosted on Vercel, which publishes every push to `master`.
+React 19, React Router, Vite, CSS Modules, Firebase (login and Realtime Database), WebRTC, FullCalendar, PDF.js, pdf-lib, qrcode and Phosphor icons. Vercel publishes every push to `master`.
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains how the code is organised.

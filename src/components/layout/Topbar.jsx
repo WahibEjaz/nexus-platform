@@ -24,7 +24,7 @@ export const ACTIVITY = {
 }
 
 function Notifications() {
-  const { notifications, unread, readNotifications } = useData()
+  const { notifications, unread, readNotifications, person } = useData()
   const [open, setOpen] = useState(false)
   const box = useRef(null)
   const navigate = useNavigate()
@@ -63,7 +63,7 @@ function Notifications() {
                 <li key={n.id}>
                   <button type="button" className={styles.panelItem} onClick={() => { readNotifications(); setOpen(false); navigate(path) }}>
                     <Icon size={18} />
-                    <span><b>{n.by}</b> {n.text}<small>{ago(n.at)}</small></span>
+                    <span><b>{person(n.by).name}</b> {n.text}<small>{ago(n.at)}</small></span>
                   </button>
                 </li>
               )

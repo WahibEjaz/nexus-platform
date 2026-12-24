@@ -21,7 +21,8 @@
   background: var(--bg-surface);
   transition: border-color var(--transition-base), background var(--transition-base);
 }
-.uploadZone:hover, .dragOver { border-color: var(--color-brand-primary); background: rgba(124, 92, 252, 0.06); }
+.uploadZone:disabled { opacity: 0.6; cursor: default; }
+.uploadZone:hover:enabled, .dragOver { border-color: var(--color-brand-primary); background: rgba(124, 92, 252, 0.06); }
 .uploadZone svg { color: var(--color-brand-text); }
 .uploadZone b { color: var(--text-primary); }
 .uploadZone span { font-size: var(--text-sm); color: var(--text-secondary); }
@@ -46,20 +47,18 @@
 .docName { font-size: var(--text-sm); font-weight: var(--weight-semibold); color: var(--text-primary); overflow-wrap: anywhere; }
 .docMeta { font-size: var(--text-xs); color: var(--text-tertiary); }
 
-/* ---- The page. Paper is white in both themes. ---- */
-.pdfPreview { background: var(--bg-sunken); border-radius: var(--radius-lg); padding: var(--space-4); margin-bottom: var(--space-4); }
-.pdfPage { background: #fff; color: #1a1a2e; border-radius: var(--radius-md); padding: var(--space-8); box-shadow: var(--shadow-md); }
-.pdfPage a { color: #5a37e0; font-weight: var(--weight-semibold); text-decoration: underline; }
-.pdfTitle { color: inherit; font-size: var(--text-xl); margin-bottom: var(--space-4); overflow-wrap: anywhere; }
-.pdfSection { color: inherit; font-family: var(--font-body); font-size: var(--text-md); letter-spacing: 0; margin: var(--space-5) 0 var(--space-2); }
-.pdfText { color: #434a57; line-height: var(--leading-relaxed); }
-ol.pdfText { padding-left: 1.2em; }
-.pdfText li + li { margin-top: var(--space-2); }
-.pdfSignArea { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-6); margin-top: var(--space-10); }
-.pdfMark { height: 64px; display: flex; align-items: flex-end; border-bottom: 1.5px solid #9ca3af; }
-.pdfMark img { max-width: 100%; max-height: 64px; }
-.pdfSignature { font-family: Georgia, serif; font-style: italic; font-size: 1.25rem; color: #4a2fd0; padding-bottom: 4px; }
-.pdfSignLabel { margin-top: var(--space-2); font-size: var(--text-sm); color: #5b6270; }
+/* ---- The document. Paper is white in both themes. ---- */
+.pdfPreview { background: var(--bg-sunken); border-radius: var(--radius-lg); padding: var(--space-3); margin-bottom: var(--space-4); max-height: 75vh; overflow: auto; }
+.pdfPages { display: grid; gap: var(--space-3); }
+.pdfPages canvas { width: 100%; height: auto; background: #fff; border-radius: var(--radius-sm); box-shadow: var(--shadow-md); }
+.pdfNote { padding: var(--space-6) var(--space-3); text-align: center; color: var(--text-secondary); }
+
+.signatures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: var(--space-4); margin-bottom: var(--space-5); }
+.mark { height: 74px; display: flex; align-items: flex-end; padding: var(--space-2) var(--space-3); background: #fff; border: 1px solid var(--border-control); border-radius: var(--radius-md); }
+.mark img { max-width: 100%; max-height: 56px; }
+.typed { font-family: Georgia, serif; font-style: italic; font-size: 1.35rem; color: #4a2fd0; }
+.signer { margin-top: var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-semibold); }
+.signer small { display: block; font-size: var(--text-sm); font-weight: var(--weight-normal); color: var(--text-secondary); }
 
 .previewActions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-3); }
 .waiting { color: var(--text-secondary); font-size: var(--text-sm); }
@@ -75,10 +74,4 @@ ol.pdfText { padding-left: 1.2em; }
 @media (max-width: 900px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .emptyState { display: none; }
-}
-@media (max-width: 480px) {
-  .pdfPreview { padding: var(--space-2); }
-  .pdfPage { padding: var(--space-5); }
-  .pdfSignArea { gap: var(--space-4); }
-  .pdfSignature { font-size: 1rem; }
 }

@@ -1,51 +1,59 @@
 # How Nexus is organised
 
 ```
+database.rules.json   who may read and write what
 src/
   main.jsx            starts the app
   App.jsx             routes, and the check that you are logged in
-  styles/
-    tokens.css        colours, sizes and spacing for both themes
-    global.css        base styles and the page shell
+  styles/             colours and sizes for both themes, base styles
   context/
-    AuthContext.jsx   who is logged in, and switching role
+    AuthContext.jsx   who is logged in: a real account or the demo
+    CallContext.jsx   the video call, so it goes on while you change pages
     ThemeContext.jsx  light and dark
   data/
-    seed.js           sample people, meetings, documents, payments and deals
-    DataContext.jsx   the shared data, and every action that changes it
-  lib/
-    format.js         money and dates as text
-    totp.js           two-step login codes
-    documentText.js   the sample agreement, on screen and as a PDF
-  components/
-    ui/               buttons, fields, cards, dialogs
-    layout/           sidebar, top bar and notifications
-    Tour.jsx          the short guided tour
+    DataContext.jsx   the actions every page uses, and which store they go to
+    onlineStore.js    saves to Firebase
+    demoStore.js      saves to localStorage
+    seed.js           sample data for the demo
+    firebase.js       login, password, devices
+    calls.js          rings the other person and connects the two browsers
+  lib/                money and dates as text, PDF files, two-step codes
+  components/         buttons, fields, dialogs, sidebar, top bar, call bar
   pages/              one folder per page, with its own CSS file
 ```
 
-## Data
+## Two stores, one set of actions
 
-Both roles read the same data from `DataContext`, so what one side does shows up for the other. A page never changes the data itself. It calls an action such as `answerMeeting` or `pay`, which updates the state, adds a line to the activity list and saves to `localStorage`.
+A page calls an action such as `answerMeeting` or `pay` and never saves anything itself. `DataContext` sends the action to `onlineStore` when you have an account and to `demoStore` in the demo. Both give the same data back, so the pages do not know which one they use.
 
-Balances are not stored. They are counted from the opening balance and the completed payments.
+## How the data is stored
 
-The dates in `seed.js` are counted from today, so the demo always has meetings coming up.
+```
+nexus/people/<id>      name, company and role. Every member can read these.
+nexus/private/<id>     two-step key and devices. Only the owner.
+nexus/home/<id>        the meetings, documents, payments and activity this person can see
+nexus/files/<doc>      the PDF, for the people the document was sent to
+nexus/rounds/<id>      a founder's open round
+nexus/raised/<id>      what was put in that round
+nexus/online/<id>      set while the person has the app open
+nexus/ringing, calls   a call that is starting
+```
 
-To connect a real server, replace the actions in `DataContext.jsx` and `AuthContext.jsx` with requests. The pages can stay as they are.
+Something shared by two people is written to both homes in one update, so either both copies change or none does.
 
-## Two-step login
+The rules check each write. For example, you cannot sign as someone else, change a payment that was made, confirm a meeting you asked for yourself, or read another person's home.
 
-`totp.js` follows RFC 6238, the standard that authenticator apps use. It makes a random key, turns it into a QR code and checks the six digits with the browser's own crypto functions.
+## Balances
+
+A balance is not stored. It is counted from the opening balance and the payments.
+
+## Video calls
+
+`calls.js` uses the database only to swap the connection details. The picture and sound go straight between the browsers with WebRTC. Only a STUN server is used, so there is no relay for networks that block direct connections.
 
 ## Styling
 
 Components use the names in `tokens.css`, never raw colours, so both themes work without extra code. Text colours end in `-text` and are readable on every background they are used on.
-
-| Width           | Layout                         |
-|-----------------|--------------------------------|
-| Above 900px     | Sidebar that can be folded     |
-| 900px and below | Sidebar opens from a menu button |
 
 ## Adding a page
 

@@ -102,6 +102,18 @@ select { color-scheme: inherit; }
 }
 
 .loading { padding: var(--space-12); text-align: center; color: var(--text-secondary); }
+.loading button { margin-top: var(--space-4); }
+
+/* A message above everything, at the bottom of the screen */
+.notice {
+  position: fixed; inset: auto var(--space-4) var(--space-4); z-index: var(--z-toast);
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
+  max-width: 460px; margin: 0 auto; padding: var(--space-4);
+  background: var(--bg-elevated); border: 1px solid var(--color-danger); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);
+}
+.notice button { font-weight: var(--weight-semibold); color: var(--color-brand-text); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Below this width the sidebar slides in over the page. Sidebar and Topbar use the same number. */
 @media (max-width: 900px) {
