@@ -1,228 +1,172 @@
 import { useState } from 'react'
-import { Card } from '../../components/ui/Card'
-import { Button } from '../../components/ui/Button'
-import { Badge } from '../../components/ui/Badge'
+import { ArrowDownLeft, ArrowUpRight, Bank, CheckCircle, PaperPlaneTilt, PlusCircle } from '@phosphor-icons/react'
 import { useAuth } from '../../context/AuthContext'
+import { useData } from '../../data/DataContext'
+import { CONTACTS } from '../../data/seed'
+import { day, money } from '../../lib/format'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { Card } from '../../components/ui/Card'
+import { Field } from '../../components/ui/Field'
 import styles from './Payments.module.css'
 
-const INITIAL_TRANSACTIONS = [
-  { id: '1', type: 'credit', amount: 500000, sender: 'Apex Ventures',    receiver: 'TechFlow Inc.',   status: 'completed', date: '2026-05-20', note: 'Series A Investment' },
-  { id: '2', type: 'debit',  amount: 50000,  sender: 'Alexandra Chen',   receiver: 'GreenPath Ltd.',  status: 'completed', date: '2026-05-22', note: 'Seed Funding' },
-  { id: '3', type: 'credit', amount: 250000, sender: 'Bright Capital',   receiver: 'Alexandra Chen',  status: 'pending',   date: '2026-05-23', note: 'Portfolio Transfer' },
-  { id: '4', type: 'debit',  amount: 10000,  sender: 'Alexandra Chen',   receiver: 'TechFlow Inc.',   status: 'completed', date: '2026-05-24', note: 'Milestone Payment' },
-  { id: '5', type: 'credit', amount: 75000,  sender: 'James Okafor',     receiver: 'Alexandra Chen',  status: 'failed',    date: '2026-05-24', note: 'Deal Deposit' },
+const VARIANTS = { completed: 'success', pending: 'warning', failed: 'danger' }
+const BANK = 'Bank account'
+
+const KINDS = [
+  { id: 'send',     label: 'Send',     Icon: PaperPlaneTilt },
+  { id: 'add',      label: 'Add money', Icon: PlusCircle },
+  { id: 'withdraw', label: 'Withdraw', Icon: Bank },
 ]
 
-const STATUS_VARIANTS = { completed: 'success', pending: 'warning', failed: 'danger' }
+function History({ payments, company }) {
+  return (
+    <Card title="History">
+      <ul className={styles.txTable}>
+        {payments.map(p => {
+          const incoming = p.to === company
+          const Icon = incoming ? ArrowDownLeft : ArrowUpRight
+          return (
+            <li key={p.id} className={styles.txRow}>
+              <span className={[styles.txIcon, incoming ? styles.credit : ''].join(' ')}><Icon size={18} weight="bold" /></span>
+              <span className={styles.txInfo}>
+                <span className={styles.txNote}>{p.note}</span>
+                <span className={styles.txMeta}>{incoming ? `From ${p.from}` : `To ${p.to}`}, {day(p.date)}</span>
+              </span>
+              <Badge variant={VARIANTS[p.status]}>{p.status}</Badge>
+              <span className={[styles.txAmount, incoming ? styles.credit : '', p.status !== 'completed' ? styles.dim : ''].join(' ')}>
+                {incoming ? '+' : '-'}{money(p.amount)}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    </Card>
+  )
+}
 
-const formatMoney = (amount) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(amount)
-
-export function Payments() {
+function PayForm({ start, onPaid }) {
   const { user } = useAuth()
-  const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS)
-  const [tab, setTab]                   = useState('overview')
-  const [form, setForm]                 = useState({ type: 'transfer', amount: '', receiver: '', note: '' })
-  const [loading, setLoading]           = useState(false)
-  const [success, setSuccess]           = useState(false)
+  const { pay, balance, deals } = useData()
+  const companies = [...new Set([...deals.map(d => d.company), ...CONTACTS.map(c => c.company)])].filter(c => c !== user.company)
+  const [kind, setKind] = useState('send')
+  const [form, setForm] = useState({ amount: '', to: start?.to ?? companies[0], note: start?.note ?? '' })
+  const [error, setError] = useState('')
+  const set = name => event => { setError(''); setForm(f => ({ ...f, [name]: event.target.value })) }
 
-  const balance    = 4200000
-  const totalIn    = transactions.filter(t => t.type === 'credit' && t.status === 'completed').reduce((a, t) => a + t.amount, 0)
-  const totalOut   = transactions.filter(t => t.type === 'debit'  && t.status === 'completed').reduce((a, t) => a + t.amount, 0)
-  const pending    = transactions.filter(t => t.status === 'pending').length
-
-  const handleSend = async () => {
-    if (!form.amount || !form.receiver) return
-    setLoading(true)
-    await new Promise(r => setTimeout(r, 1500))
-    const newTx = {
-      id: Date.now().toString(),
-      type: 'debit',
-      amount: parseFloat(form.amount),
-      sender: user?.name || 'You',
-      receiver: form.receiver,
-      status: 'completed',
-      date: new Date().toISOString().split('T')[0],
-      note: form.note || form.type,
-    }
-    setTransactions(ts => [newTx, ...ts])
-    setLoading(false)
-    setSuccess(true)
-    setForm({ type: 'transfer', amount: '', receiver: '', note: '' })
-    setTimeout(() => setSuccess(false), 3000)
+  const submit = event => {
+    event.preventDefault()
+    const amount = Math.round(Number(form.amount) * 100) / 100
+    if (!(amount > 0)) { setError('Enter an amount above zero'); return }
+    if (kind !== 'add' && amount > balance) { setError(`You have ${money(balance)}`); return }
+    if (amount > 1e9) { setError('That is more than this demo can handle'); return }
+    const me = user.company
+    const sides = { send: { from: me, to: form.to }, add: { from: BANK, to: me }, withdraw: { from: me, to: BANK } }[kind]
+    const note = form.note.trim() || { send: 'Payment', add: 'Added to wallet', withdraw: 'Withdrawal' }[kind]
+    pay({ ...sides, amount, note })
+    onPaid(kind === 'add' ? `${money(amount)} is in your wallet.` : `${money(amount)} went to ${sides.to}.`)
   }
 
   return (
+    <Card>
+      <form className={styles.sendForm} onSubmit={submit} noValidate>
+        <fieldset className={styles.typeGrid}>
+          <legend>What do you want to do?</legend>
+          {KINDS.map(({ id, label, Icon }) => (
+            <label key={id} className={styles.typeBtn}>
+              <input type="radio" name="kind" checked={kind === id} onChange={() => { setKind(id); setError('') }} />
+              <Icon size={24} weight="duotone" />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+        <Field label="Amount in US dollars" error={error} hint={kind === 'add' ? undefined : `You have ${money(balance)}`}>
+          {p => <input {...p} type="number" inputMode="decimal" min="0" step="any" value={form.amount} onChange={set('amount')} />}
+        </Field>
+        {kind === 'send' && (
+          <Field label="To">{p => (
+            <select {...p} value={form.to} onChange={set('to')}>{companies.map(c => <option key={c}>{c}</option>)}</select>
+          )}</Field>
+        )}
+        <Field label="Note (optional)">{p => <input {...p} value={form.note} onChange={set('note')} maxLength={60} />}</Field>
+        <Button type="submit" full>{KINDS.find(k => k.id === kind).label}{Number(form.amount) > 0 ? ` ${money(Number(form.amount))}` : ''}</Button>
+        <p className={styles.small}>This is play money. No real payment is made.</p>
+      </form>
+    </Card>
+  )
+}
+
+function Deals({ onFund }) {
+  const { user } = useAuth()
+  const { deals, payments } = useData()
+  const own = deals.find(d => d.company === user.company)
+  const list = own ? [own] : deals
+
+  return (
+    <div className={styles.dealGrid}>
+      {list.map(deal => {
+        const percent = Math.min(100, Math.round(deal.raised / deal.ask * 100))
+        return (
+          <Card key={deal.company} title={deal.company} subtitle={deal.sector} action={<Badge variant="brand">{deal.stage}</Badge>}>
+            <div className={styles.dealProgressBar} role="img" aria-label={`${percent}% raised`}><div style={{ width: `${percent}%` }} /></div>
+            <div className={styles.dealProgressMeta}><span><b>{money(deal.raised)}</b> raised</span><span>{percent}% of {money(deal.ask)}</span></div>
+            {!own && <Button full onClick={() => onFund({ to: deal.company, note: `${deal.stage} investment` })}>Fund this deal</Button>}
+          </Card>
+        )
+      })}
+      {own && (
+        <Card title="Who paid in">
+          <ul className={styles.backers}>
+            {payments.filter(p => p.to === own.company && p.from !== BANK && p.status === 'completed').map(p => (
+              <li key={p.id}><span>{p.from}<small>{p.note}</small></span><b>{money(p.amount)}</b></li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </div>
+  )
+}
+
+export function Payments() {
+  const { user } = useAuth()
+  const { payments, balance, moneyIn, moneyOut } = useData()
+  const [tab, setTab] = useState('history')
+  const [start, setStart] = useState(null) // the form can open already filled in
+  const [message, setMessage] = useState('')
+
+  const TABS = [
+    { id: 'history', label: 'History' },
+    { id: 'pay', label: 'Move money' },
+    { id: 'deals', label: user.role === 'investor' ? 'Fund a deal' : 'My round' },
+  ]
+
+  const openTab = (id, prefill = null) => { setTab(id); setStart(prefill); setMessage('') }
+
+  return (
     <div className={styles.page}>
-      {/* Wallet banner */}
       <div className={styles.walletBanner}>
-        <div className={styles.walletBg} />
-        <div className={styles.walletContent}>
-          <div className={styles.walletLabel}>Total Wallet Balance</div>
-          <div className={styles.walletAmount}>{formatMoney(balance)}</div>
-          <div className={styles.walletSub}>Available for investment · {user?.company}</div>
+        <div>
+          <div className={styles.walletLabel}>{user.company} wallet</div>
+          <div className={styles.walletAmount}>{money(balance)}</div>
         </div>
-        <div className={styles.walletStats}>
-          <div className={styles.walletStat}>
-            <div className={styles.walletStatVal} style={{ color: '#10b981' }}>+{formatMoney(totalIn)}</div>
-            <div className={styles.walletStatLabel}>Total In</div>
-          </div>
-          <div className={styles.walletDivider} />
-          <div className={styles.walletStat}>
-            <div className={styles.walletStatVal} style={{ color: '#ef4444' }}>-{formatMoney(totalOut)}</div>
-            <div className={styles.walletStatLabel}>Total Out</div>
-          </div>
-          <div className={styles.walletDivider} />
-          <div className={styles.walletStat}>
-            <div className={styles.walletStatVal} style={{ color: '#f59e0b' }}>{pending}</div>
-            <div className={styles.walletStatLabel}>Pending</div>
-          </div>
-        </div>
+        <dl className={styles.walletStats}>
+          <div><dt>Money in</dt><dd>{money(moneyIn)}</dd></div>
+          <div><dt>Money out</dt><dd>{money(moneyOut)}</dd></div>
+          <div><dt>Pending</dt><dd>{payments.filter(p => p.status === 'pending').length}</dd></div>
+        </dl>
       </div>
 
-      {/* Tabs */}
       <div className={styles.tabs}>
-        {['overview', 'send', 'fund-deal'].map(t => (
-          <button
-            key={t}
-            className={[styles.tab, tab === t ? styles.tabActive : ''].join(' ')}
-            onClick={() => setTab(t)}
-          >
-            {t === 'overview' ? '📊 Overview' : t === 'send' ? '💸 Send Money' : '🤝 Fund a Deal'}
-          </button>
+        {TABS.map(t => (
+          <button key={t.id} type="button" aria-pressed={tab === t.id} className={[styles.tab, tab === t.id ? styles.tabActive : ''].join(' ')} onClick={() => openTab(t.id)}>{t.label}</button>
         ))}
       </div>
 
-      {/* Overview tab */}
-      {tab === 'overview' && (
-        <Card title="Transaction History" subtitle={`${transactions.length} transactions`}>
-          <div className={styles.txTable}>
-            <div className={styles.txHeader}>
-              <span>Description</span>
-              <span>Sender</span>
-              <span>Receiver</span>
-              <span>Amount</span>
-              <span>Status</span>
-              <span>Date</span>
-            </div>
-            {transactions.map(tx => (
-              <div key={tx.id} className={styles.txRow}>
-                <span className={styles.txNote}>
-                  <span className={styles.txIcon}>{tx.type === 'credit' ? '⬇️' : '⬆️'}</span>
-                  {tx.note}
-                </span>
-                <span className={styles.txPerson}>{tx.sender}</span>
-                <span className={styles.txPerson}>{tx.receiver}</span>
-                <span className={[styles.txAmount, tx.type === 'credit' ? styles.credit : styles.debit].join(' ')}>
-                  {tx.type === 'credit' ? '+' : '-'}{formatMoney(tx.amount)}
-                </span>
-                <Badge variant={STATUS_VARIANTS[tx.status]}>{tx.status}</Badge>
-                <span className={styles.txDate}>{tx.date}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
+      <div role="status">{message && <p className={styles.successBanner}><CheckCircle size={20} weight="fill" /> {message}</p>}</div>
 
-      {/* Send money tab */}
-      {tab === 'send' && (
-        <Card title="Send Money" subtitle="Transfer funds to another party">
-          {success && (
-            <div className={styles.successBanner}>
-              ✅ Transaction completed successfully!
-            </div>
-          )}
-          <div className={styles.sendForm}>
-            <div className={styles.typeGrid}>
-              {['deposit', 'withdraw', 'transfer'].map(t => (
-                <button
-                  key={t}
-                  className={[styles.typeBtn, form.type === t ? styles.typeBtnActive : ''].join(' ')}
-                  onClick={() => setForm(f => ({ ...f, type: t }))}
-                >
-                  <span>{t === 'deposit' ? '⬇️' : t === 'withdraw' ? '⬆️' : '↔️'}</span>
-                  <span className={styles.typeBtnLabel}>{t.charAt(0).toUpperCase() + t.slice(1)}</span>
-                </button>
-              ))}
-            </div>
-
-            <div className={styles.formGroup}>
-              <label className={styles.label}>Amount (USD)</label>
-              <div className={styles.amountInput}>
-                <span className={styles.currency}>$</span>
-                <input
-                  className={styles.input}
-                  type="number"
-                  placeholder="0.00"
-                  value={form.amount}
-                  onChange={e => setForm(f => ({ ...f, amount: e.target.value }))}
-                />
-              </div>
-            </div>
-
-            <div className={styles.formGroup}>
-              <label className={styles.label}>Recipient</label>
-              <input
-                className={styles.inputFull}
-                placeholder="Name or company"
-                value={form.receiver}
-                onChange={e => setForm(f => ({ ...f, receiver: e.target.value }))}
-              />
-            </div>
-
-            <div className={styles.formGroup}>
-              <label className={styles.label}>Note (optional)</label>
-              <input
-                className={styles.inputFull}
-                placeholder="e.g. Milestone payment"
-                value={form.note}
-                onChange={e => setForm(f => ({ ...f, note: e.target.value }))}
-              />
-            </div>
-
-            <Button full loading={loading} onClick={handleSend}>
-              Send {form.amount ? formatMoney(parseFloat(form.amount)) : 'Money'}
-            </Button>
-          </div>
-        </Card>
-      )}
-
-      {/* Fund a deal tab */}
-      {tab === 'fund-deal' && (
-        <div className={styles.dealGrid}>
-          {[
-            { company: 'TechFlow Inc.',   ask: 500000,  raised: 350000, stage: 'Series A', sector: 'SaaS' },
-            { company: 'GreenPath Ltd.',  ask: 200000,  raised: 80000,  stage: 'Seed',     sector: 'CleanTech' },
-            { company: 'MedCore Health',  ask: 1000000, raised: 600000, stage: 'Series B', sector: 'HealthTech' },
-          ].map(deal => {
-            const pct = Math.round(deal.raised / deal.ask * 100)
-            return (
-              <Card key={deal.company} hoverable accent="brand">
-                <div className={styles.dealHeader}>
-                  <div>
-                    <div className={styles.dealCompany}>{deal.company}</div>
-                    <div className={styles.dealSector}>{deal.sector}</div>
-                  </div>
-                  <Badge variant="brand">{deal.stage}</Badge>
-                </div>
-                <div className={styles.dealProgress}>
-                  <div className={styles.dealProgressBar}>
-                    <div className={styles.dealProgressFill} style={{ width: `${pct}%` }} />
-                  </div>
-                  <div className={styles.dealProgressMeta}>
-                    <span>{formatMoney(deal.raised)} raised</span>
-                    <span>{pct}%</span>
-                    <span>Goal: {formatMoney(deal.ask)}</span>
-                  </div>
-                </div>
-                <Button full onClick={() => { setTab('send'); setForm(f => ({ ...f, receiver: deal.company, note: `${deal.stage} Investment` })) }}>
-                  Invest in {deal.company}
-                </Button>
-              </Card>
-            )
-          })}
-        </div>
-      )}
+      {tab === 'history' && <History payments={payments} company={user.company} />}
+      {tab === 'pay' && <PayForm start={start} onPaid={text => { openTab('history'); setMessage(text) }} />}
+      {tab === 'deals' && <Deals onFund={prefill => openTab('pay', prefill)} />}
     </div>
   )
 }

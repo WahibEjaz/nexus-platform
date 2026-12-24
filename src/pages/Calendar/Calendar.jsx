@@ -3,204 +3,158 @@ import FullCalendar from '@fullcalendar/react'
 import dayGridPlugin from '@fullcalendar/daygrid'
 import timeGridPlugin from '@fullcalendar/timegrid'
 import interactionPlugin from '@fullcalendar/interaction'
-import { Card } from '../../components/ui/Card'
-import { Button } from '../../components/ui/Button'
+import { Plus } from '@phosphor-icons/react'
+import { useAuth } from '../../context/AuthContext'
+import { useData } from '../../data/DataContext'
+import { CONTACTS } from '../../data/seed'
+import { dayAndTime } from '../../lib/format'
 import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { Card } from '../../components/ui/Card'
+import { Field } from '../../components/ui/Field'
+import { Modal } from '../../components/ui/Modal'
 import styles from './Calendar.module.css'
 
-const INITIAL_EVENTS = [
-  { id: '1', title: 'Seed Round Discussion', start: '2026-05-26T10:00:00', end: '2026-05-26T11:00:00', status: 'confirmed', with: 'Marcus Webb' },
-  { id: '2', title: 'Product Demo Review',   start: '2026-05-27T14:00:00', end: '2026-05-27T15:00:00', status: 'confirmed', with: 'TechFlow Team' },
-  { id: '3', title: 'Follow-up: Term Sheet', start: '2026-05-28T11:00:00', end: '2026-05-28T12:00:00', status: 'pending',   with: 'Legal Counsel' },
-  { id: '4', title: 'Portfolio Strategy Q3', start: '2026-05-30T16:00:00', end: '2026-05-30T17:00:00', status: 'confirmed', with: 'Internal' },
-  { id: '5', title: 'Investor Intro Call',   start: '2026-06-02T09:00:00', end: '2026-06-02T10:00:00', status: 'pending',   with: 'Sarah Mitchell' },
-]
+const VARIANTS = { confirmed: 'success', pending: 'warning', declined: 'danger' }
 
-const STATUS_COLORS = {
-  confirmed: '#10b981',
-  pending:   '#f59e0b',
-  declined:  '#ef4444',
+const pad = number => String(number).padStart(2, '0')
+const isoDay = date => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+
+function RequestMeeting({ date, onClose }) {
+  const { user } = useAuth()
+  const { requestMeeting } = useData()
+  const people = CONTACTS.filter(c => c.name !== user.name)
+  const [form, setForm] = useState({ title: '', to: people[0].name, date, time: '10:00', minutes: '60' })
+  const [error, setError] = useState('')
+  const set = name => event => setForm(f => ({ ...f, [name]: event.target.value }))
+
+  const submit = event => {
+    event.preventDefault()
+    const start = new Date(`${form.date}T${form.time}`)
+    if (start < new Date()) { setError('Choose a time that has not passed yet'); return }
+    requestMeeting({ title: form.title.trim(), to: form.to, start: start.toISOString(), minutes: Number(form.minutes) })
+    onClose()
+  }
+
+  return (
+    <Modal title="Ask for a meeting" onClose={onClose} footer={
+      <>
+        <Button variant="secondary" onClick={onClose}>Cancel</Button>
+        <Button type="submit" form="request">Send request</Button>
+      </>
+    }>
+      <form id="request" className={styles.form} onSubmit={submit}>
+        <Field label="Title">{p => <input {...p} value={form.title} onChange={set('title')} placeholder="For example, Q1 numbers" maxLength={60} required autoFocus />}</Field>
+        <Field label="With">{p => (
+          <select {...p} value={form.to} onChange={set('to')}>
+            {people.map(c => <option key={c.id} value={c.name}>{c.name}, {c.company}</option>)}
+          </select>
+        )}</Field>
+        <div className={styles.formRow}>
+          <Field label="Date" error={error}>{p => <input {...p} type="date" min={isoDay(new Date())} value={form.date} onChange={set('date')} required />}</Field>
+          <Field label="Time">{p => <input {...p} type="time" value={form.time} onChange={set('time')} required />}</Field>
+        </div>
+        <Field label="Length">{p => (
+          <select {...p} value={form.minutes} onChange={set('minutes')}>
+            <option value="30">30 minutes</option>
+            <option value="60">1 hour</option>
+            <option value="90">1.5 hours</option>
+            <option value="120">2 hours</option>
+          </select>
+        )}</Field>
+      </form>
+    </Modal>
+  )
+}
+
+function MeetingDetails({ meeting, onClose }) {
+  const { user } = useAuth()
+  const { answerMeeting } = useData()
+  const mine = meeting.from === user.name
+  const answer = status => { answerMeeting(meeting, status); onClose() }
+
+  return (
+    <Modal title={meeting.title} onClose={onClose} footer={
+      mine
+        ? <Button variant="danger" onClick={() => answer('cancelled')}>Cancel meeting</Button>
+        : meeting.status === 'pending' && (
+          <>
+            <Button variant="secondary" onClick={() => answer('declined')}>Decline</Button>
+            <Button onClick={() => answer('confirmed')}>Accept</Button>
+          </>
+        )
+    }>
+      <dl className={styles.details}>
+        <div><dt>With</dt><dd>{mine ? meeting.to : meeting.from}</dd></div>
+        <div><dt>Starts</dt><dd>{dayAndTime(meeting.start)}</dd></div>
+        <div><dt>Ends</dt><dd>{dayAndTime(meeting.end)}</dd></div>
+        <div><dt>Status</dt><dd><Badge variant={VARIANTS[meeting.status]}>{meeting.status}</Badge></dd></div>
+      </dl>
+      {mine && meeting.status === 'pending' && <p className={styles.note}>Waiting for {meeting.to} to answer.</p>}
+    </Modal>
+  )
 }
 
 export function Calendar() {
-  const [events, setEvents]           = useState(INITIAL_EVENTS)
-  const [selected, setSelected]       = useState(null)
-  const [showModal, setShowModal]     = useState(false)
-  const [showRequest, setShowRequest] = useState(false)
-  const [newMeeting, setNewMeeting]   = useState({ title: '', with: '', date: '', time: '', duration: '60' })
+  const { user } = useAuth()
+  const { meetings } = useData()
+  const [open, setOpen] = useState(null)       // the meeting being looked at
+  const [request, setRequest] = useState(null) // the day being asked for
+  const small = window.innerWidth < 700
 
-  const handleEventClick = (info) => {
-    const ev = events.find(e => e.id === info.event.id)
-    setSelected(ev)
-    setShowModal(true)
-  }
+  const tomorrow = new Date()
+  tomorrow.setDate(tomorrow.getDate() + 1)
 
-  const handleDateClick = (info) => {
-    setNewMeeting(m => ({ ...m, date: info.dateStr }))
-    setShowRequest(true)
-  }
-
-  const handleAccept  = () => { updateStatus(selected.id, 'confirmed'); setShowModal(false) }
-  const handleDecline = () => { updateStatus(selected.id, 'declined');  setShowModal(false) }
-
-  const updateStatus = (id, status) => {
-    setEvents(evs => evs.map(e => e.id === id ? { ...e, status } : e))
-  }
-
-  const handleSendRequest = () => {
-    if (!newMeeting.title || !newMeeting.date || !newMeeting.time) return
-    const start = `${newMeeting.date}T${newMeeting.time}:00`
-    const endDate = new Date(start)
-    endDate.setMinutes(endDate.getMinutes() + parseInt(newMeeting.duration))
-    const newEv = {
-      id: Date.now().toString(),
-      title: newMeeting.title,
-      start,
-      end: endDate.toISOString(),
-      status: 'pending',
-      with: newMeeting.with || 'TBD',
-    }
-    setEvents(evs => [...evs, newEv])
-    setShowRequest(false)
-    setNewMeeting({ title: '', with: '', date: '', time: '', duration: '60' })
-  }
-
-  const calendarEvents = events.map(e => ({
-    id: e.id,
-    title: e.title,
-    start: e.start,
-    end: e.end,
-    backgroundColor: STATUS_COLORS[e.status] || '#7c5cfc',
-    borderColor: STATUS_COLORS[e.status] || '#7c5cfc',
-    textColor: '#fff',
-  }))
-
-  const confirmed = events.filter(e => e.status === 'confirmed').length
-  const pending   = events.filter(e => e.status === 'pending').length
+  const count = status => meetings.filter(m => m.status === status).length
 
   return (
     <div className={styles.page}>
       <div className={styles.statsRow}>
-        <div className={styles.statBox}>
-          <span className={styles.statNum}>{events.length}</span>
-          <span className={styles.statLabel}>Total Meetings</span>
-        </div>
-        <div className={styles.statBox}>
-          <span className={styles.statNum} style={{ color: '#10b981' }}>{confirmed}</span>
-          <span className={styles.statLabel}>Confirmed</span>
-        </div>
-        <div className={styles.statBox}>
-          <span className={styles.statNum} style={{ color: '#f59e0b' }}>{pending}</span>
-          <span className={styles.statLabel}>Pending</span>
-        </div>
-        <Button onClick={() => setShowRequest(true)}>+ Request Meeting</Button>
+        <p className={styles.counts}>
+          <span><b>{meetings.length}</b> meetings</span>
+          <span><b>{count('confirmed')}</b> confirmed</span>
+          <span><b>{count('pending')}</b> pending</span>
+        </p>
+        <Button onClick={() => setRequest(isoDay(tomorrow))}><Plus size={16} weight="bold" /> Ask for a meeting</Button>
       </div>
 
       <Card className={styles.calCard}>
         <FullCalendar
           plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
           initialView="dayGridMonth"
-          headerToolbar={{
-            left:   'prev,next today',
-            center: 'title',
-            right:  'dayGridMonth,timeGridWeek,timeGridDay',
-          }}
-          events={calendarEvents}
-          eventClick={handleEventClick}
-          dateClick={handleDateClick}
-          height="auto"
+          headerToolbar={small
+            ? { left: 'title', right: 'prev,next' }
+            : { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay' }}
+          buttonIcons={false}
+          buttonText={{ today: 'Today', month: 'Month', week: 'Week', day: 'Day', prev: '‹', next: '›' }}
+          events={meetings.map(m => ({ id: m.id, title: m.title, start: m.start, end: m.end, classNames: [styles.event, styles[m.status]] }))}
+          eventClick={({ event }) => setOpen(event.id)}
+          dateClick={({ date }) => { if (isoDay(date) >= isoDay(new Date())) setRequest(isoDay(date)) }}
           eventDisplay="block"
+          dayMaxEvents={small ? 1 : 3}
+          scrollTime="08:00"
+          height="auto"
         />
       </Card>
 
-      <Card title="All Meetings" className={styles.listCard}>
-        <div className={styles.meetingList}>
-          {events.map(ev => (
-            <div key={ev.id} className={styles.meetingRow} onClick={() => { setSelected(ev); setShowModal(true) }}>
-              <div className={styles.meetingDot} style={{ background: STATUS_COLORS[ev.status] }} />
-              <div className={styles.meetingInfo}>
-                <div className={styles.meetingTitle}>{ev.title}</div>
-                <div className={styles.meetingMeta}>with {ev.with} · {new Date(ev.start).toLocaleString()}</div>
-              </div>
-              <Badge variant={ev.status === 'confirmed' ? 'success' : ev.status === 'pending' ? 'warning' : 'danger'}>
-                {ev.status}
-              </Badge>
-            </div>
+      <Card title="All meetings">
+        <ul className={styles.meetingList}>
+          {meetings.map(m => (
+            <li key={m.id}>
+              <button type="button" className={styles.meetingRow} onClick={() => setOpen(m.id)}>
+                <span className={styles.meetingInfo}>
+                  <span className={styles.meetingTitle}>{m.title}</span>
+                  <span className={styles.meetingMeta}>{m.from === user.name ? m.to : m.from}, {dayAndTime(m.start)}</span>
+                </span>
+                <Badge variant={VARIANTS[m.status]}>{m.status}</Badge>
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       </Card>
 
-      {showModal && selected && (
-        <div className={styles.overlay} onClick={() => setShowModal(false)}>
-          <div className={styles.modal} onClick={e => e.stopPropagation()}>
-            <div className={styles.modalHeader}>
-              <h3 className={styles.modalTitle}>{selected.title}</h3>
-              <button className={styles.closeBtn} onClick={() => setShowModal(false)}>✕</button>
-            </div>
-            <div className={styles.modalBody}>
-              <div className={styles.modalRow}><span>👤 With</span><span>{selected.with}</span></div>
-              <div className={styles.modalRow}><span>📅 Start</span><span>{new Date(selected.start).toLocaleString()}</span></div>
-              <div className={styles.modalRow}><span>🕐 End</span><span>{new Date(selected.end).toLocaleString()}</span></div>
-              <div className={styles.modalRow}>
-                <span>Status</span>
-                <Badge variant={selected.status === 'confirmed' ? 'success' : selected.status === 'pending' ? 'warning' : 'danger'}>
-                  {selected.status}
-                </Badge>
-              </div>
-            </div>
-            {selected.status === 'pending' && (
-              <div className={styles.modalActions}>
-                <Button variant="secondary" onClick={handleDecline}>Decline</Button>
-                <Button onClick={handleAccept}>Accept Meeting</Button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {showRequest && (
-        <div className={styles.overlay} onClick={() => setShowRequest(false)}>
-          <div className={styles.modal} onClick={e => e.stopPropagation()}>
-            <div className={styles.modalHeader}>
-              <h3 className={styles.modalTitle}>Request a Meeting</h3>
-              <button className={styles.closeBtn} onClick={() => setShowRequest(false)}>✕</button>
-            </div>
-            <div className={styles.modalBody}>
-              <div className={styles.formGroup}>
-                <label className={styles.label}>Meeting Title</label>
-                <input className={styles.input} placeholder="e.g. Seed Round Discussion" value={newMeeting.title} onChange={e => setNewMeeting(m => ({ ...m, title: e.target.value }))} />
-              </div>
-              <div className={styles.formGroup}>
-                <label className={styles.label}>With (person/company)</label>
-                <input className={styles.input} placeholder="e.g. Marcus Webb" value={newMeeting.with} onChange={e => setNewMeeting(m => ({ ...m, with: e.target.value }))} />
-              </div>
-              <div className={styles.formRow}>
-                <div className={styles.formGroup}>
-                  <label className={styles.label}>Date</label>
-                  <input className={styles.input} type="date" value={newMeeting.date} onChange={e => setNewMeeting(m => ({ ...m, date: e.target.value }))} />
-                </div>
-                <div className={styles.formGroup}>
-                  <label className={styles.label}>Time</label>
-                  <input className={styles.input} type="time" value={newMeeting.time} onChange={e => setNewMeeting(m => ({ ...m, time: e.target.value }))} />
-                </div>
-              </div>
-              <div className={styles.formGroup}>
-                <label className={styles.label}>Duration</label>
-                <select className={styles.input} value={newMeeting.duration} onChange={e => setNewMeeting(m => ({ ...m, duration: e.target.value }))}>
-                  <option value="30">30 minutes</option>
-                  <option value="60">1 hour</option>
-                  <option value="90">1.5 hours</option>
-                  <option value="120">2 hours</option>
-                </select>
-              </div>
-            </div>
-            <div className={styles.modalActions}>
-              <Button variant="secondary" onClick={() => setShowRequest(false)}>Cancel</Button>
-              <Button onClick={handleSendRequest}>Send Request</Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {open && <MeetingDetails meeting={meetings.find(m => m.id === open)} onClose={() => setOpen(null)} />}
+      {request && <RequestMeeting date={request} onClose={() => setRequest(null)} />}
     </div>
   )
 }

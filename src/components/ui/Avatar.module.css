@@ -5,7 +5,6 @@
   justify-content: center;
   flex-shrink: 0;
   overflow: hidden;
-  font-family: var(--font-display);
   font-weight: var(--weight-bold);
 }
 
@@ -14,5 +13,3 @@
 .lg  { width: 48px; height: 48px; font-size: 16px; }
 .xl  { width: 64px; height: 64px; font-size: 20px; }
 
-.img { width: 100%; height: 100%; object-fit: cover; }
-.initials { letter-spacing: 0.02em; }

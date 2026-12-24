@@ -1,68 +1,55 @@
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
+import {
+  ArrowCounterClockwise, Briefcase, CalendarBlank, CaretLeft, CaretRight, FileText, RocketLaunch, ShieldCheck,
+  SignOut, SquaresFour, Swap, VideoCamera, Wallet,
+} from '@phosphor-icons/react'
 import { useAuth } from '../../context/AuthContext'
+import { useData } from '../../data/DataContext'
 import styles from './Sidebar.module.css'
 
-const NAV_ITEMS = [
-  {
-    section: 'Main',
-    items: [
-      { path: '/dashboard',  label: 'Dashboard',  icon: '⬡',  tourClass: 'tour-dashboard' },
-      { path: '/calendar',   label: 'Calendar',   icon: '📅',  tourClass: 'tour-calendar' },
-      { path: '/video-call', label: 'Video Call',  icon: '📹',  tourClass: 'tour-videocall' },
-    ],
-  },
-  {
-    section: 'Deals',
-    items: [
-      { path: '/documents',  label: 'Documents',  icon: '📄',  tourClass: 'tour-documents' },
-      { path: '/payments',   label: 'Payments',   icon: '💳',  badge: '3', tourClass: 'tour-payments' },
-    ],
-  },
-  {
-    section: 'Account',
-    items: [
-      { path: '/security',   label: 'Security',   icon: '🔐',  tourClass: 'tour-security' },
-    ],
-  },
+const SECTIONS = [
+  { name: 'Main', items: [
+    { path: '/dashboard',  label: 'Dashboard',  Icon: SquaresFour },
+    { path: '/calendar',   label: 'Calendar',   Icon: CalendarBlank },
+    { path: '/video-call', label: 'Video Call', Icon: VideoCamera },
+  ] },
+  { name: 'Deals', items: [
+    { path: '/documents',  label: 'Documents',  Icon: FileText },
+    { path: '/payments',   label: 'Payments',   Icon: Wallet },
+  ] },
+  { name: 'Account', items: [
+    { path: '/security',   label: 'Security',   Icon: ShieldCheck },
+  ] },
 ]
 
-export function Sidebar({ collapsed, onToggle, mobileOpen }) {
+export function Sidebar({ collapsed, onToggle, menuOpen, onClose }) {
   const { user, logout, switchRole } = useAuth()
-  const navigate = useNavigate()
+  const { meetings, documents, reset } = useData()
 
-  const handleLogout = () => {
-    logout()
-    navigate('/login')
+  // How many things are waiting for this person
+  const waiting = {
+    '/calendar': meetings.filter(m => m.status === 'pending' && m.to === user.name).length,
+    '/documents': documents.filter(d => d.status === 'review' && !d.signatures[user.name]).length,
   }
 
+  const RoleIcon = user.role === 'investor' ? Briefcase : RocketLaunch
+  const Caret = collapsed ? CaretRight : CaretLeft
+
   return (
-    <aside className={[
-      styles.sidebar,
-      collapsed ? styles.collapsed : '',
-      mobileOpen ? styles.mobileOpen : '',
-    ].join(' ')}>
+    <>
+      {menuOpen && <div className={styles.shade} onClick={onClose} />}
+      <aside id="sidebar" className={[styles.sidebar, collapsed ? styles.collapsed : '', menuOpen ? styles.open : ''].join(' ')}>
+        <div className={styles.logo}>
+          <div className={styles.logoMark}>NX</div>
+          {!collapsed && <span className={styles.logoText}>Nexus</span>}
+        </div>
 
-      {/* Logo */}
-      <div className={styles.logo}>
-        <div className={styles.logoMark}>NX</div>
-        {!collapsed && <span className={styles.logoText}>Nexus</span>}
-      </div>
+        <button type="button" className={styles.collapseBtn} onClick={onToggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+          <Caret size={12} weight="bold" />
+        </button>
 
-      {/* Collapse toggle */}
-      <button
-        className={styles.collapseBtn}
-        onClick={onToggle}
-        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-      >
-        {collapsed ? '›' : '‹'}
-      </button>
-
-      {/* Role badge */}
-      {user && (
         <div className={[styles.roleBadge, styles[user.role]].join(' ')}>
-          <span className={styles.roleIcon}>
-            {user.role === 'investor' ? '💼' : '🚀'}
-          </span>
+          <RoleIcon size={20} weight="duotone" className={styles.roleIcon} />
           {!collapsed && (
             <div className={styles.roleInfo}>
               <div className={styles.roleName}>{user.name}</div>
@@ -70,49 +57,38 @@ export function Sidebar({ collapsed, onToggle, mobileOpen }) {
             </div>
           )}
         </div>
-      )}
 
-      {/* Nav */}
-      <nav className={styles.nav}>
-        {NAV_ITEMS.map(section => (
-          <div key={section.section} className={styles.navSection}>
-            {!collapsed && (
-              <div className={styles.navSectionLabel}>{section.section}</div>
-            )}
-            {section.items.map(item => (
-              <NavLink
-  key={item.path}
-  to={item.path}
-  className={({ isActive }) =>
-    [styles.navItem, isActive ? styles.active : '', item.tourClass || ''].join(' ')
-  }
->
-                <span className={styles.navIcon}>{item.icon}</span>
-                {!collapsed && (
-                  <>
-                    <span className={styles.navLabel}>{item.label}</span>
-                    {item.badge && (
-                      <span className={styles.navBadge}>{item.badge}</span>
-                    )}
-                  </>
-                )}
-              </NavLink>
-            ))}
-          </div>
-        ))}
-      </nav>
+        <nav className={styles.nav} aria-label="Main">
+          {SECTIONS.map(section => (
+            <div key={section.name} className={styles.navSection}>
+              {!collapsed && <div className={styles.navSectionLabel}>{section.name}</div>}
+              {section.items.map(({ path, label, Icon }) => (
+                <NavLink key={path} to={path} title={collapsed ? label : undefined}
+                  className={({ isActive }) => [styles.navItem, isActive ? styles.active : ''].join(' ')}>
+                  <Icon size={20} className={styles.navIcon} aria-hidden="true" />
+                  <span className={collapsed ? styles.hidden : styles.navLabel}>{label}</span>
+                  {waiting[path] > 0 && !collapsed && (
+                    <span className={styles.navBadge}>{waiting[path]}<span className={styles.hidden}> waiting for you</span></span>
+                  )}
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
 
-      {/* Footer actions */}
-      <div className={styles.footer}>
-        <div className={styles.footerItem} onClick={switchRole} title="Switch role (dev)">
-          <span className={styles.footerIcon}>🔄</span>
-          {!collapsed && <span>Switch Role</span>}
+        <div className={styles.footer}>
+          {[
+            { label: 'Switch role', Icon: Swap, onClick: switchRole },
+            { label: 'Reset demo data', Icon: ArrowCounterClockwise, onClick: reset },
+            { label: 'Log out', Icon: SignOut, onClick: logout },
+          ].map(({ label, Icon, onClick }) => (
+            <button key={label} type="button" className={styles.navItem} title={collapsed ? label : undefined} onClick={() => { onClick(); onClose() }}>
+              <Icon size={20} className={styles.navIcon} aria-hidden="true" />
+              <span className={collapsed ? styles.hidden : styles.navLabel}>{label}</span>
+            </button>
+          ))}
         </div>
-        <div className={styles.footerItem} onClick={handleLogout}>
-          <span className={styles.footerIcon}>⬡</span>
-          {!collapsed && <span>Logout</span>}
-        </div>
-      </div>
-    </aside>
+      </aside>
+    </>
   )
 }

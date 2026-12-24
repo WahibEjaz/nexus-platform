@@ -1,134 +1,54 @@
-# Nexus Platform — Architecture Documentation
-## M1: Setup & UI Theme System
-
----
-
-## Project Structure
+# How Nexus is organised
 
 ```
-nexus/
-├── public/
-│   └── favicon.svg
-├── src/
-│   ├── main.jsx                    # App entry point — imports global CSS
-│   ├── App.jsx                     # Router, auth guards, layout shell
-│   │
-│   ├── styles/
-│   │   ├── tokens.css              # ★ Design tokens — ALL CSS variables live here
-│   │   └── global.css              # Reset, base typography, layout utilities
-│   │
-│   ├── context/
-│   │   ├── ThemeContext.jsx        # dark/light theme — persisted in localStorage
-│   │   └── AuthContext.jsx         # user session, role, mock login/logout
-│   │
-│   ├── components/
-│   │   ├── ui/                     # Reusable, stateless UI primitives
-│   │   │   ├── Button.jsx          # Primary / Secondary / Ghost / Danger, sizes, loading
-│   │   │   ├── Input.jsx           # Label, hint, error, icon slots, password toggle
-│   │   │   ├── Card.jsx            # Elevated card with optional title/action/accent
-│   │   │   ├── Badge.jsx           # Status/role labels — brand/success/warning/danger
-│   │   │   ├── Avatar.jsx          # Initials circle, role-aware colour, image fallback
-│   │   │   └── StatCard.jsx        # Metric cards with trend indicators
-│   │   │
-│   │   └── layout/                 # App-level structural components
-│   │       ├── Sidebar.jsx         # Collapsible nav, role badge, footer actions
-│   │       ├── Topbar.jsx          # Page title, theme toggle, notifications, user chip
-│   │       └── AppLayout.jsx       # Wires sidebar + topbar + content area together
-│   │
-│   └── pages/
-│       ├── Login/
-│       │   ├── Login.jsx           # Split layout: form left, branding right
-│       │   └── Login.module.css
-│       ├── Dashboard/
-│       │   ├── Dashboard.jsx       # Role-aware stats, activity, meetings, quick actions
-│       │   └── Dashboard.module.css
-│       └── Placeholder.jsx         # Stub for M2–M7 pages (routing ready)
-│
-├── index.html
-├── vite.config.js
-├── package.json
-└── ARCHITECTURE.md                 # This file
+src/
+  main.jsx            starts the app
+  App.jsx             routes, and the check that you are logged in
+  styles/
+    tokens.css        colours, sizes and spacing for both themes
+    global.css        base styles and the page shell
+  context/
+    AuthContext.jsx   who is logged in, and switching role
+    ThemeContext.jsx  light and dark
+  data/
+    seed.js           sample people, meetings, documents, payments and deals
+    DataContext.jsx   the shared data, and every action that changes it
+  lib/
+    format.js         money and dates as text
+    totp.js           two-step login codes
+    documentText.js   the sample agreement, on screen and as a PDF
+  components/
+    ui/               buttons, fields, cards, dialogs
+    layout/           sidebar, top bar and notifications
+    Tour.jsx          the short guided tour
+  pages/              one folder per page, with its own CSS file
 ```
 
----
+## Data
 
-## Design Token System
+Both roles read the same data from `DataContext`, so what one side does shows up for the other. A page never changes the data itself. It calls an action such as `answerMeeting` or `pay`, which updates the state, adds a line to the activity list and saves to `localStorage`.
 
-All visual values are defined in `src/styles/tokens.css` as CSS custom properties.
-**Never hardcode colours, font sizes, or spacing in components.**
+Balances are not stored. They are counted from the opening balance and the completed payments.
 
-### Theme switching
-- `[data-theme="light"]` and `[data-theme="dark"]` selectors override semantic tokens.
-- `ThemeContext` sets `document.documentElement.setAttribute('data-theme', ...)`.
-- Components only reference semantic tokens (`--text-primary`, `--bg-elevated`, etc.).
+The dates in `seed.js` are counted from today, so the demo always has meetings coming up.
 
-### Token categories
-| Category       | Examples |
-|----------------|---------|
-| Brand colours  | `--color-brand-primary`, `--color-brand-gradient` |
-| Neutral scale  | `--color-gray-50` → `--color-gray-950` |
-| Semantic       | `--color-success/warning/danger/info` |
-| Role colours   | `--color-investor`, `--color-entrepreneur` |
-| Typography     | `--font-display/body/mono`, `--text-xs` → `--text-4xl` |
-| Spacing        | `--space-1` (4px) → `--space-16` (64px) |
-| Radius         | `--radius-sm` (4px) → `--radius-full` |
-| Shadows        | `--shadow-sm/md/lg`, `--shadow-glow-brand` |
-| Layout         | `--sidebar-width`, `--topbar-height`, `--content-max-width` |
-| Z-index        | `--z-base` → `--z-toast` |
+To connect a real server, replace the actions in `DataContext.jsx` and `AuthContext.jsx` with requests. The pages can stay as they are.
 
----
+## Two-step login
 
-## Authentication Flow
+`totp.js` follows RFC 6238, the standard that authenticator apps use. It makes a random key, turns it into a QR code and checks the six digits with the browser's own crypto functions.
 
-```
-/login  →  PublicLogin
-             └─ if already authenticated → redirect /dashboard
-             └─ Login form → AuthContext.login()
-                  └─ success → navigate('/dashboard')
-                  └─ fail    → show error banner
+## Styling
 
-/* → ProtectedRoute
-       └─ if NOT authenticated → redirect /login
-       └─ if authenticated → AuthenticatedApp (AppLayout + Routes)
-```
+Components use the names in `tokens.css`, never raw colours, so both themes work without extra code. Text colours end in `-text` and are readable on every background they are used on.
 
-Mock credentials (development only):
-- Investor:     `investor@nexus.com` / `password123`
-- Entrepreneur: `founder@nexus.com`  / `password123`
+| Width           | Layout                         |
+|-----------------|--------------------------------|
+| Above 900px     | Sidebar that can be folded     |
+| 900px and below | Sidebar opens from a menu button |
 
----
+## Adding a page
 
-## Role System
-
-Two roles: `investor` and `entrepreneur`.
-- Stored in `AuthContext` user object.
-- Dashboard shows role-specific stats.
-- Sidebar role badge and colour scheme adjust per role.
-- Use `user.role` in any component to conditionally render role-specific UI.
-
----
-
-## Adding a New Page (Milestone guide)
-
-1. Create `src/pages/YourPage/YourPage.jsx` and `YourPage.module.css`
-2. Replace the matching `<Placeholder>` in `src/App.jsx` with your new component
-3. The route and navigation are already wired — your page just needs to render
-
----
-
-## Responsive Breakpoints
-
-| Breakpoint | Width      | Behaviour |
-|------------|------------|-----------|
-| Desktop    | > 1024px   | Full sidebar (240px) |
-| Tablet     | 641–1024px | Collapsed sidebar (64px) |
-| Mobile     | ≤ 640px    | Sidebar hidden, hamburger in topbar |
-
----
-
-## CSS Module Convention
-
-Each component has a co-located `.module.css` file.
-- Class names are camelCase in CSS, referenced as `styles.className` in JSX.
-- No global class pollution.
-- Theme variables from `tokens.css` are available everywhere via the cascade.
+1. Create `src/pages/Name/Name.jsx` and its CSS module.
+2. Add the route in `src/App.jsx`.
+3. Add the link in `src/components/layout/Sidebar.jsx`.

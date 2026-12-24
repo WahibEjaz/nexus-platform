@@ -1,8 +1,8 @@
 /* ============================================================
    NEXUS DESIGN TOKENS
    Central source of truth for all visual design decisions.
-   Import this file once in main.jsx — never import directly
-   into components. Components use theme.module.css variables.
+   global.css imports this file once. Components only use the
+   variables, never their own colours.
    ============================================================ */
 
 :root {
@@ -10,6 +10,7 @@
   --color-brand-primary:     #7c5cfc;
   --color-brand-secondary:   #00d4aa;
   --color-brand-gradient:    linear-gradient(135deg, #7c5cfc 0%, #00d4aa 100%);
+  --color-brand-deep:        linear-gradient(135deg, #6a49f2 0%, #0b7f78 100%); /* dark enough for white text */
 
   /* ---- Neutral Palette ---- */
   --color-gray-50:   #f9fafb;
@@ -52,8 +53,8 @@
   --font-mono:     'JetBrains Mono', monospace;
 
   --text-xs:    0.75rem;    /* 12px */
-  --text-sm:    0.8125rem;  /* 13px */
-  --text-base:  0.875rem;   /* 14px */
+  --text-sm:    0.875rem;   /* 14px */
+  --text-base:  0.9375rem;  /* 15px */
   --text-md:    1rem;       /* 16px */
   --text-lg:    1.125rem;   /* 18px */
   --text-xl:    1.25rem;    /* 20px */
@@ -132,10 +133,18 @@
 
   --border-color:         var(--color-gray-200);
   --border-color-strong:  var(--color-gray-300);
+  --border-control:       #8b93a1; /* inputs need to be easy to see */
+
+  --color-brand-text:         #6340ea;
+  --color-investor-text:      #6340ea;
+  --color-entrepreneur-text:  #04705a;
+  --color-success-text:       #057a55;
+  --color-warning-text:       #92400e;
+  --color-danger-text:        #c81e1e;
 
   --text-primary:   var(--color-gray-900);
   --text-secondary: var(--color-gray-600);
-  --text-tertiary:  var(--color-gray-400);
+  --text-tertiary:  #5f6774;
   --text-disabled:  var(--color-gray-300);
   --text-inverse:   #ffffff;
 
@@ -143,7 +152,7 @@
   --sidebar-border:       var(--color-gray-200);
   --sidebar-item-hover:   var(--color-gray-100);
   --sidebar-item-active-bg: rgba(124, 92, 252, 0.08);
-  --sidebar-item-active-text: var(--color-brand-primary);
+  --sidebar-item-active-text: var(--color-brand-text);
   --sidebar-item-active-border: var(--color-brand-primary);
 }
 
@@ -160,10 +169,18 @@
 
   --border-color:        rgba(255,255,255,0.08);
   --border-color-strong: rgba(255,255,255,0.14);
+  --border-control:      #6b7280;
+
+  --color-brand-text:         #b3a1fd;
+  --color-investor-text:      #b3a1fd;
+  --color-entrepreneur-text:  #2dd4bf;
+  --color-success-text:       #34d399;
+  --color-warning-text:       #fbbf24;
+  --color-danger-text:        #f98f8f;
 
   --text-primary:   #e8eaf0;
   --text-secondary: #9ca3af;
-  --text-tertiary:  #4b5563;
+  --text-tertiary:  #8f97a6;
   --text-disabled:  #374151;
   --text-inverse:   #0d0f14;
 
@@ -171,6 +188,6 @@
   --sidebar-border:       rgba(255,255,255,0.07);
   --sidebar-item-hover:   rgba(255,255,255,0.05);
   --sidebar-item-active-bg: rgba(124, 92, 252, 0.15);
-  --sidebar-item-active-text: #a78bfa;
+  --sidebar-item-active-text: #b3a1fd;
   --sidebar-item-active-border: #7c5cfc;
 }

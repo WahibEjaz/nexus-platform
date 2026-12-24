@@ -1,172 +1,60 @@
 .page { display: flex; flex-direction: column; gap: var(--space-5); }
 
-.statsRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  flex-wrap: wrap;
+.statsRow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+.counts { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-6); color: var(--text-secondary); }
+.counts b { font-size: var(--text-xl); color: var(--text-primary); }
+
+/* ---- FullCalendar, in the app's colours ---- */
+.calCard {
+  --fc-border-color: var(--border-color);
+  --fc-today-bg-color: rgba(124, 92, 252, 0.1);
+  --fc-button-bg-color: var(--bg-elevated);
+  --fc-button-text-color: var(--text-primary);
+  --fc-button-border-color: var(--border-control);
+  --fc-button-hover-bg-color: var(--bg-active);
+  --fc-button-hover-border-color: var(--border-control);
+  --fc-button-active-bg-color: #6a49f2;
+  --fc-button-active-border-color: #6a49f2;
+  --fc-page-bg-color: var(--bg-elevated);
+  --fc-neutral-bg-color: var(--bg-sunken);
 }
+.calCard :global(.fc-button) { min-height: 40px; font-size: var(--text-sm); font-weight: var(--weight-semibold); box-shadow: none !important; }
+.calCard :global(.fc .fc-button-primary.fc-button-active) { color: #fff; }
+.calCard :global(.fc-prev-button), .calCard :global(.fc-next-button) { min-width: 44px; font-size: 1.25rem; line-height: 1; }
+.calCard :global(.fc-toolbar-title) { font-size: var(--text-xl); }
+.calCard :global(.fc-toolbar) { flex-wrap: wrap; gap: var(--space-3); }
+.calCard :global(.fc a:not(.fc-event)) { color: var(--text-secondary); }
+.calCard :global(.fc-daygrid-day) { cursor: pointer; }
+.calCard :global(.fc-day-past) { cursor: default; }
+.calCard :global(.fc .fc-day-other .fc-daygrid-day-top) { opacity: 1; }
+.calCard :global(.fc .fc-day-other .fc-daygrid-day-number) { color: var(--text-tertiary); font-weight: 300; }
 
-.statBox {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
-  padding: var(--space-3) var(--space-6);
-  min-width: 100px;
-}
+.calCard .event { padding: 2px 5px; border: 0; border-radius: var(--radius-sm); font-size: var(--text-xs); cursor: pointer; }
+.calCard .event :global(.fc-event-main), .calCard .event :global(.fc-event-main) * { color: inherit; }
+.calCard .confirmed { background: #047857; color: #fff; }
+.calCard .pending   { background: #fcd34d; color: #3f2a00; }
+.calCard .declined  { background: #b91c1c; color: #fff; text-decoration: line-through; }
 
-.statNum {
-  font-family: var(--font-display);
-  font-size: var(--text-3xl);
-  font-weight: var(--weight-extrabold);
-  color: var(--text-primary);
-  letter-spacing: -0.03em;
-}
-
-.statLabel {
-  font-size: var(--text-xs);
-  color: var(--text-tertiary);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.calCard { padding: var(--space-4); }
-
-.listCard { margin-top: var(--space-2); }
-
-.meetingList { display: flex; flex-direction: column; }
-
+.meetingList { list-style: none; margin: 0 calc(-1 * var(--space-3)); }
 .meetingRow {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--border-color);
-  cursor: pointer;
-  transition: background var(--transition-fast);
-  border-radius: var(--radius-md);
   padding: var(--space-3);
+  border-radius: var(--radius-md);
+  text-align: left;
 }
 .meetingRow:hover { background: var(--bg-hover); }
+.meetingInfo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.meetingTitle { font-weight: var(--weight-semibold); color: var(--text-primary); }
+.meetingMeta { font-size: var(--text-sm); color: var(--text-tertiary); }
 
-.meetingDot {
-  width: 10px; height: 10px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
+.details div { display: flex; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--border-color); }
+.details dt { color: var(--text-secondary); }
+.details dd { font-weight: var(--weight-medium); text-align: right; }
+.note { color: var(--text-secondary); font-size: var(--text-sm); }
 
-.meetingInfo { flex: 1; min-width: 0; }
-
-.meetingTitle {
-  font-size: var(--text-sm);
-  font-weight: var(--weight-semibold);
-  color: var(--text-primary);
-}
-
-.meetingMeta {
-  font-size: var(--text-xs);
-  color: var(--text-tertiary);
-  margin-top: 2px;
-}
-
-/* Modal */
-.overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.6);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--z-modal);
-  padding: var(--space-4);
-}
-
-.modal {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-xl);
-  width: 100%;
-  max-width: 460px;
-  box-shadow: var(--shadow-lg);
-}
-
-.modalHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-5) var(--space-5) 0;
-}
-
-.modalTitle {
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  font-weight: var(--weight-bold);
-  color: var(--text-primary);
-}
-
-.closeBtn {
-  width: 28px; height: 28px;
-  border-radius: 50%;
-  background: var(--bg-sunken);
-  border: none;
-  color: var(--text-secondary);
-  cursor: pointer;
-  font-size: 12px;
-  display: flex; align-items: center; justify-content: center;
-}
-.closeBtn:hover { background: var(--bg-hover); color: var(--text-primary); }
-
-.modalBody {
-  padding: var(--space-5);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.modalRow {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: var(--text-sm);
-  color: var(--text-secondary);
-  padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--border-color);
-}
-.modalRow:last-child { border-bottom: none; }
-
-.modalActions {
-  display: flex;
-  gap: var(--space-3);
-  padding: 0 var(--space-5) var(--space-5);
-  justify-content: flex-end;
-}
-
-/* Form */
-.formGroup { display: flex; flex-direction: column; gap: var(--space-1); }
-
+.form { display: flex; flex-direction: column; gap: var(--space-4); }
 .formRow { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-
-.label {
-  font-size: var(--text-xs);
-  font-weight: var(--weight-semibold);
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-
-.input {
-  height: 40px;
-  padding: 0 var(--space-3);
-  background: var(--bg-sunken);
-  border: 1.5px solid var(--border-color);
-  border-radius: var(--radius-md);
-  color: var(--text-primary);
-  font-size: var(--text-sm);
-  font-family: var(--font-body);
-  outline: none;
-  transition: border-color var(--transition-base);
-}
-.input:focus { border-color: var(--color-brand-primary); }
+@media (max-width: 400px) { .formRow { grid-template-columns: 1fr; } }

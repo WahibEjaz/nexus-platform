@@ -5,10 +5,7 @@ export function Button({
   variant = 'primary',
   size = 'md',
   full = false,
-  loading = false,
-  disabled = false,
   type = 'button',
-  onClick,
   className = '',
   ...props
 }) {
@@ -24,11 +21,8 @@ export function Button({
     <button
       type={type}
       className={classes}
-      disabled={disabled || loading}
-      onClick={onClick}
       {...props}
     >
-      {loading && <span className={styles.spinner} aria-hidden />}
       {children}
     </button>
   )

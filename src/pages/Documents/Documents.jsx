@@ -1,233 +1,140 @@
-import { useState, useRef } from 'react'
-import { Button } from '../../components/ui/Button'
+import { useEffect, useRef, useState } from 'react'
+import { DownloadSimple, FileText, PaperPlaneTilt, PenNib, SealCheck, UploadSimple } from '@phosphor-icons/react'
+import { useAuth } from '../../context/AuthContext'
+import { getFile, useData } from '../../data/DataContext'
+import { day, documentStatus } from '../../lib/format'
+import { downloadPdf, INTRO, TERMS } from '../../lib/documentText'
 import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { SignaturePad } from './SignaturePad'
 import styles from './Documents.module.css'
 
-const INITIAL_DOCS = [
-  { id: '1', name: 'Term Sheet - TechFlow Inc.pdf',      size: '245 KB', status: 'signed',     date: '2026-05-20', type: 'pdf' },
-  { id: '2', name: 'NDA - GreenPath Ltd.pdf',            size: '128 KB', status: 'in-review',  date: '2026-05-22', type: 'pdf' },
-  { id: '3', name: 'Investment Agreement - Series A.pdf', size: '512 KB', status: 'draft',      date: '2026-05-24', type: 'pdf' },
-  { id: '4', name: 'Due Diligence Report Q2.pdf',        size: '1.2 MB', status: 'in-review',  date: '2026-05-23', type: 'pdf' },
-]
+const VARIANTS = { draft: 'default', review: 'info', signed: 'success' }
 
-const STATUS_VARIANTS = {
-  draft:      'warning',
-  'in-review': 'info',
-  signed:     'success',
+function Page({ doc }) {
+  const file = getFile(doc.id)
+  const title = doc.name.replace(/\.\w+$/, '')
+
+  return (
+    <div className={styles.pdfPreview} tabIndex={0} role="region" aria-label={`Preview of ${title}`}>
+      <div className={styles.pdfPage}>
+        <h3 className={styles.pdfTitle}>{title}</h3>
+        {doc.uploaded ? (
+          <p className={styles.pdfText}>
+            {file
+              ? <>Your file never leaves this device. <a href={file} target="_blank" rel="noreferrer">Open {doc.name}</a></>
+              : 'Your file was only kept until the page was reloaded, because this demo has no server.'}
+          </p>
+        ) : (
+          <>
+            <p className={styles.pdfText}>{INTRO}</p>
+            <h4 className={styles.pdfSection}>Terms</h4>
+            <ol className={styles.pdfText}>{TERMS.map(term => <li key={term}>{term}</li>)}</ol>
+          </>
+        )}
+        <div className={styles.pdfSignArea}>
+          {doc.parties.map(name => {
+            const mark = doc.signatures[name]
+            return (
+              <div key={name} className={styles.pdfSignBox}>
+                <div className={styles.pdfMark}>
+                  {mark?.startsWith('data:') && <img src={mark} alt={`Signature of ${name}`} />}
+                  {mark === 'typed' && <span className={styles.pdfSignature}>{name}</span>}
+                </div>
+                <div className={styles.pdfSignLabel}>{name}</div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export function Documents() {
-  const [docs, setDocs]             = useState(INITIAL_DOCS)
-  const [selected, setSelected]     = useState(null)
-  const [showSign, setShowSign]     = useState(false)
-  const [signed, setSigned]         = useState(false)
-  const [dragOver, setDragOver]     = useState(false)
-  const canvasRef                   = useRef(null)
-  const isDrawing                   = useRef(false)
-  const fileRef                     = useRef(null)
+  const { user } = useAuth()
+  const { documents, uploadDocuments, submitDocument } = useData()
+  const [openId, setOpenId] = useState(null)
+  const [signing, setSigning] = useState(false)
+  const [dragging, setDragging] = useState(false)
+  const [problem, setProblem] = useState('')
+  const input = useRef(null)
+  const preview = useRef(null)
+  const doc = documents.find(d => d.id === openId)
 
-  // Canvas drawing for signature
-  const startDraw = (e) => {
-    isDrawing.current = true
-    const canvas = canvasRef.current
-    const ctx = canvas.getContext('2d')
-    const rect = canvas.getBoundingClientRect()
-    ctx.beginPath()
-    ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top)
+  // On phones the preview is under the list, so go to it
+  useEffect(() => {
+    if (openId && window.innerWidth <= 900) preview.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [openId])
+
+  const upload = files => {
+    const list = [...files].filter(f => /\.(pdf|docx?)$/i.test(f.name))
+    setProblem(list.length < files.length ? 'Only PDF and Word files can be added.' : '')
+    if (list.length) setOpenId(uploadDocuments(list).id)
   }
 
-  const draw = (e) => {
-    if (!isDrawing.current) return
-    const canvas = canvasRef.current
-    const ctx = canvas.getContext('2d')
-    const rect = canvas.getBoundingClientRect()
-    ctx.lineWidth = 2.5
-    ctx.lineCap = 'round'
-    ctx.strokeStyle = '#7c5cfc'
-    ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top)
-    ctx.stroke()
-  }
-
-  const stopDraw = () => { isDrawing.current = false }
-
-  const clearSignature = () => {
-    const canvas = canvasRef.current
-    const ctx = canvas.getContext('2d')
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    setSigned(false)
-  }
-
-  const applySignature = () => {
-    setDocs(ds => ds.map(d => d.id === selected.id ? { ...d, status: 'signed' } : d))
-    setSelected(s => ({ ...s, status: 'signed' }))
-    setShowSign(false)
-    setSigned(true)
-  }
-
-  const handleUpload = (files) => {
-    Array.from(files).forEach(file => {
-      const newDoc = {
-        id: Date.now().toString(),
-        name: file.name,
-        size: file.size > 1024 * 1024
-          ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
-          : `${Math.round(file.size / 1024)} KB`,
-        status: 'draft',
-        date: new Date().toISOString().split('T')[0],
-        type: file.name.split('.').pop(),
-      }
-      setDocs(ds => [newDoc, ...ds])
-    })
-  }
-
-  const updateStatus = (id, status) => {
-    setDocs(ds => ds.map(d => d.id === id ? { ...d, status } : d))
-    if (selected?.id === id) setSelected(s => ({ ...s, status }))
-  }
+  const signed = doc?.signatures[user.name]
 
   return (
-    <div className={styles.page}>
-      <div className={styles.layout}>
+    <div className={styles.layout}>
+      <div className={styles.left}>
+        <button type="button" className={[styles.uploadZone, dragging ? styles.dragOver : ''].join(' ')}
+          onClick={() => input.current.click()}
+          onDragOver={e => { e.preventDefault(); setDragging(true) }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={e => { e.preventDefault(); setDragging(false); upload(e.dataTransfer.files) }}>
+          <UploadSimple size={28} />
+          <b>Add a document</b>
+          <span>Drop a PDF or Word file here, or click to choose one</span>
+        </button>
+        <input ref={input} type="file" accept=".pdf,.doc,.docx" multiple hidden onChange={e => { upload(e.target.files); e.target.value = '' }} />
+        {problem && <p className={styles.problem} role="alert">{problem}</p>}
 
-        {/* Left — document list */}
-        <div className={styles.left}>
-          {/* Upload area */}
-          <div
-            className={[styles.uploadZone, dragOver ? styles.dragOver : ''].join(' ')}
-            onDragOver={e => { e.preventDefault(); setDragOver(true) }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={e => { e.preventDefault(); setDragOver(false); handleUpload(e.dataTransfer.files) }}
-            onClick={() => fileRef.current.click()}
-          >
-            <span className={styles.uploadIcon}>📄</span>
-            <div className={styles.uploadText}>Drop files here or <span className={styles.uploadLink}>browse</span></div>
-            <div className={styles.uploadSub}>PDF, DOC, DOCX supported</div>
-            <input ref={fileRef} type="file" accept=".pdf,.doc,.docx" multiple hidden onChange={e => handleUpload(e.target.files)} />
-          </div>
-
-          {/* Document list */}
-          <Card title="Documents" subtitle={`${docs.length} files`}>
-            <div className={styles.docList}>
-              {docs.map(doc => (
-                <div
-                  key={doc.id}
-                  className={[styles.docRow, selected?.id === doc.id ? styles.docRowActive : ''].join(' ')}
-                  onClick={() => setSelected(doc)}
-                >
-                  <span className={styles.docIcon}>
-                    {doc.type === 'pdf' ? '📕' : '📝'}
+        <Card title="Documents">
+          <ul className={styles.docList}>
+            {documents.map(d => (
+              <li key={d.id}>
+                <button type="button" className={[styles.docRow, d.id === openId ? styles.docRowActive : ''].join(' ')} aria-pressed={d.id === openId} onClick={() => setOpenId(d.id)}>
+                  <FileText size={22} className={styles.docIcon} />
+                  <span className={styles.docInfo}>
+                    <span className={styles.docName}>{d.name}</span>
+                    <span className={styles.docMeta}>{d.size}, {day(d.date)}</span>
                   </span>
-                  <div className={styles.docInfo}>
-                    <div className={styles.docName}>{doc.name}</div>
-                    <div className={styles.docMeta}>{doc.size} · {doc.date}</div>
-                  </div>
-                  <Badge variant={STATUS_VARIANTS[doc.status]}>{doc.status}</Badge>
-                </div>
-              ))}
-            </div>
-          </Card>
-        </div>
-
-        {/* Right — document preview */}
-        <div className={styles.right}>
-          {selected ? (
-            <Card className={styles.previewCard}>
-              {/* Doc header */}
-              <div className={styles.previewHeader}>
-                <div>
-                  <div className={styles.previewName}>{selected.name}</div>
-                  <div className={styles.previewMeta}>{selected.size} · Uploaded {selected.date}</div>
-                </div>
-                <Badge variant={STATUS_VARIANTS[selected.status]}>{selected.status}</Badge>
-              </div>
-
-              {/* Mock PDF preview */}
-              <div className={styles.pdfPreview}>
-                <div className={styles.pdfPage}>
-                  <div className={styles.pdfLogo}>NEXUS</div>
-                  <div className={styles.pdfTitle}>{selected.name.replace('.pdf', '')}</div>
-                  <div className={styles.pdfLine} />
-                  <div className={styles.pdfText}>This document is a confidential agreement between the parties listed herein. All terms and conditions outlined in this document are subject to review and acceptance by all parties involved.</div>
-                  <div className={styles.pdfLine} />
-                  <div className={styles.pdfSection}>Terms & Conditions</div>
-                  <div className={styles.pdfText}>1. Both parties agree to maintain strict confidentiality regarding all information shared during negotiations.</div>
-                  <div className={styles.pdfText}>2. The investment amount and terms are as specified in Schedule A attached hereto.</div>
-                  <div className={styles.pdfText}>3. This agreement shall be governed by the laws of the jurisdiction agreed upon by both parties.</div>
-                  <div className={styles.pdfLine} />
-                  {selected.status === 'signed' && (
-                    <div className={styles.signedBadge}>✅ Digitally Signed</div>
-                  )}
-                  <div className={styles.pdfSignArea}>
-                    <div className={styles.pdfSignBox}>
-                      <div className={styles.pdfSignLabel}>Party A Signature</div>
-                      {selected.status === 'signed' && <div className={styles.pdfSignature}>Alexandra Chen</div>}
-                    </div>
-                    <div className={styles.pdfSignBox}>
-                      <div className={styles.pdfSignLabel}>Party B Signature</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className={styles.previewActions}>
-                {selected.status === 'draft' && (
-                  <Button variant="secondary" onClick={() => updateStatus(selected.id, 'in-review')}>
-                    Submit for Review
-                  </Button>
-                )}
-                {selected.status === 'in-review' && (
-                  <Button onClick={() => setShowSign(true)}>
-                    ✍️ Sign Document
-                  </Button>
-                )}
-                {selected.status === 'signed' && (
-                  <Button variant="secondary">⬇️ Download</Button>
-                )}
-              </div>
-            </Card>
-          ) : (
-            <div className={styles.emptyState}>
-              <span style={{ fontSize: 48 }}>📄</span>
-              <div className={styles.emptyTitle}>Select a document</div>
-              <div className={styles.emptySub}>Click any document on the left to preview it</div>
-            </div>
-          )}
-        </div>
+                  <Badge variant={VARIANTS[d.status]}>{documentStatus(d)}</Badge>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
       </div>
 
-      {/* Signature modal */}
-      {showSign && (
-        <div className={styles.overlay} onClick={() => setShowSign(false)}>
-          <div className={styles.modal} onClick={e => e.stopPropagation()}>
-            <div className={styles.modalHeader}>
-              <h3 className={styles.modalTitle}>Sign Document</h3>
-              <button className={styles.closeBtn} onClick={() => setShowSign(false)}>✕</button>
-            </div>
-            <div className={styles.modalBody}>
-              <p className={styles.signInstructions}>Draw your signature below:</p>
-              <canvas
-                ref={canvasRef}
-                width={400}
-                height={150}
-                className={styles.signCanvas}
-                onMouseDown={startDraw}
-                onMouseMove={draw}
-                onMouseUp={stopDraw}
-                onMouseLeave={stopDraw}
-              />
-              <div className={styles.signActions}>
-                <Button variant="ghost" onClick={clearSignature}>Clear</Button>
-              </div>
-            </div>
-            <div className={styles.modalFooter}>
-              <Button variant="secondary" onClick={() => setShowSign(false)}>Cancel</Button>
-              <Button onClick={applySignature}>Apply Signature</Button>
-            </div>
+      <div className={styles.right} ref={preview}>
+        {!doc && (
+          <div className={styles.emptyState}>
+            <FileText size={48} weight="duotone" />
+            <p>Choose a document to read and sign it.</p>
           </div>
-        </div>
-      )}
+        )}
+        {doc && (
+          <Card title={doc.name} action={<Badge variant={VARIANTS[doc.status]}>{documentStatus(doc)}</Badge>}>
+            <Page doc={doc} />
+            <div className={styles.previewActions}>
+              {doc.status === 'draft' && <Button onClick={() => submitDocument(doc)}><PaperPlaneTilt size={18} /> Send for review</Button>}
+              {doc.status === 'review' && !signed && <Button onClick={() => setSigning(true)}><PenNib size={18} /> Sign document</Button>}
+              {doc.status === 'review' && signed && <p className={styles.waiting}>You signed. Waiting for {doc.parties.find(p => !doc.signatures[p])}, use Switch role to sign as them.</p>}
+              {doc.status === 'signed' && (
+                <>
+                  <p className={styles.done}><SealCheck size={20} weight="fill" /> Everyone has signed</p>
+                  {!doc.uploaded && <Button variant="secondary" onClick={() => downloadPdf(doc)}><DownloadSimple size={18} /> Download PDF</Button>}
+                </>
+              )}
+            </div>
+          </Card>
+        )}
+      </div>
+
+      {signing && doc && <SignaturePad doc={doc} onClose={() => setSigning(false)} />}
     </div>
   )
 }

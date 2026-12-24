@@ -4,13 +4,25 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Nexus — Investor & Entrepreneur Platform</title>
+    <title>Nexus | Investor and entrepreneur platform</title>
+    <meta name="description" content="A demo platform where investors and founders plan meetings, sign documents and track payments in one place. Built with React by Wahib Ejaz." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Nexus | Investor and entrepreneur platform" />
+    <meta property="og:description" content="Plan meetings, sign documents and track payments in one place. Log in as either side to try it." />
+    <meta property="og:url" content="https://nexus-platform-beige.vercel.app/" />
+    <meta property="og:image" content="https://nexus-platform-beige.vercel.app/share.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+    <script>
+      // Set the theme before the first paint, so dark mode does not flash white
+      try { document.documentElement.dataset.theme = localStorage.getItem('nexus-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') } catch { document.documentElement.dataset.theme = 'light' }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>Nexus is an app and needs JavaScript to run.</noscript>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

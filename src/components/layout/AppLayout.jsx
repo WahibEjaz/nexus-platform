@@ -1,43 +1,35 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
 
 export function AppLayout({ children, onStartTour }) {
   const [collapsed, setCollapsed] = useState(false)
-  const [mobileOpen, setMobileOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
   const { pathname } = useLocation()
 
+  // Moving to another page closes the menu on phones
+  useEffect(() => { setMenuOpen(false); window.scrollTo(0, 0) }, [pathname])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const close = event => { if (event.key === 'Escape') setMenuOpen(false) }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [menuOpen])
+
   return (
-    <div className="app-shell">
+    <>
       <Sidebar
-        collapsed={collapsed}
+        collapsed={collapsed && !menuOpen}
         onToggle={() => setCollapsed(c => !c)}
-        mobileOpen={mobileOpen}
+        menuOpen={menuOpen}
+        onClose={() => setMenuOpen(false)}
       />
-
-      {mobileOpen && (
-        <div
-          onClick={() => setMobileOpen(false)}
-          style={{
-            position: 'fixed', inset: 0,
-            background: 'rgba(0,0,0,0.5)',
-            zIndex: 'var(--z-overlay)',
-          }}
-        />
-      )}
-
       <main className={['app-main', collapsed ? 'sidebar-collapsed' : ''].join(' ')}>
-        <Topbar
-          collapsed={collapsed}
-          pathname={pathname}
-          onMobileMenu={() => setMobileOpen(o => !o)}
-          onStartTour={onStartTour}
-        />
-        <div className="app-content">
-          {children}
-        </div>
+        <Topbar collapsed={collapsed} pathname={pathname} menuOpen={menuOpen} onOpenMenu={() => setMenuOpen(true)} onStartTour={onStartTour} />
+        <div className="app-content">{children}</div>
       </main>
-    </div>
+    </>
   )
 }

@@ -1,265 +1,183 @@
-import { useState } from 'react'
-import { Card } from '../../components/ui/Card'
-import { Button } from '../../components/ui/Button'
-import { Badge } from '../../components/ui/Badge'
+import { useEffect, useState } from 'react'
+import { Briefcase, Check, CheckCircle, Desktop, DeviceMobile, RocketLaunch, ShieldCheck, ShieldWarning } from '@phosphor-icons/react'
 import { useAuth } from '../../context/AuthContext'
+import { DEMO_PASSWORD } from '../../data/seed'
+import { createSecret, isRightCode, setupLink } from '../../lib/totp'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { Card } from '../../components/ui/Card'
+import { Field } from '../../components/ui/Field'
+import { Input } from '../../components/ui/Input'
 import styles from './Security.module.css'
 
-const getStrength = (password) => {
-  let score = 0
-  if (password.length >= 8)  score++
-  if (password.length >= 12) score++
-  if (/[A-Z]/.test(password)) score++
-  if (/[0-9]/.test(password)) score++
-  if (/[^A-Za-z0-9]/.test(password)) score++
-  return score
-}
+const RULES = [
+  ['At least 8 characters', p => p.length >= 8],
+  ['One capital letter', p => /[A-Z]/.test(p)],
+  ['One number', p => /\d/.test(p)],
+  ['One symbol', p => /[^A-Za-z0-9]/.test(p)],
+]
 
-const STRENGTH_LABELS = ['', 'Very Weak', 'Weak', 'Fair', 'Strong', 'Very Strong']
-const STRENGTH_COLORS = ['', '#ef4444', '#f59e0b', '#f59e0b', '#10b981', '#10b981']
-
-export function Security() {
+function Password() {
   const { user } = useAuth()
+  const [form, setForm] = useState({ current: '', next: '', again: '' })
+  const [errors, setErrors] = useState({})
+  const [done, setDone] = useState(false)
+  const set = name => event => { setDone(false); setErrors({}); setForm(f => ({ ...f, [name]: event.target.value })) }
 
-  // Password
-  const [passwords, setPasswords] = useState({ current: '', new: '', confirm: '' })
-  const [pwSuccess, setPwSuccess] = useState(false)
-  const strength = getStrength(passwords.new)
-
-  // 2FA
-  const [twoFAStep, setTwoFAStep]   = useState('off') // off | setup | verify | on
-  const [otp, setOtp]               = useState(['', '', '', '', '', ''])
-  const [otpError, setOtpError]     = useState(false)
-
-  // Sessions
-  const [sessions] = useState([
-    { id: '1', device: 'Chrome on Windows',  location: 'Lahore, PK',    current: true,  time: 'Now' },
-    { id: '2', device: 'Safari on iPhone',   location: 'Karachi, PK',   current: false, time: '2 hours ago' },
-    { id: '3', device: 'Firefox on MacOS',   location: 'Dubai, UAE',    current: false, time: 'Yesterday' },
-  ])
-
-  const handlePasswordSave = async () => {
-    if (passwords.new !== passwords.confirm || passwords.new.length < 8) return
-    await new Promise(r => setTimeout(r, 800))
-    setPwSuccess(true)
-    setPasswords({ current: '', new: '', confirm: '' })
-    setTimeout(() => setPwSuccess(false), 3000)
-  }
-
-  const handleOtpChange = (index, value) => {
-    if (!/^\d*$/.test(value)) return
-    const newOtp = [...otp]
-    newOtp[index] = value.slice(-1)
-    setOtp(newOtp)
-    if (value && index < 5) {
-      document.getElementById(`otp-${index + 1}`)?.focus()
-    }
-  }
-
-  const handleOtpVerify = () => {
-    const code = otp.join('')
-    if (code === '123456' || code.length === 6) {
-      setTwoFAStep('on')
-      setOtpError(false)
-    } else {
-      setOtpError(true)
-    }
-  }
-
-  const handleOtpKeyDown = (index, e) => {
-    if (e.key === 'Backspace' && !otp[index] && index > 0) {
-      document.getElementById(`otp-${index - 1}`)?.focus()
-    }
+  const submit = event => {
+    event.preventDefault()
+    const wrong = {}
+    if (form.current !== DEMO_PASSWORD) wrong.current = `The demo password is ${DEMO_PASSWORD}`
+    if (!RULES.every(([, passes]) => passes(form.next))) wrong.next = 'This does not meet every rule yet'
+    if (form.next !== form.again) wrong.again = 'The two passwords are different'
+    setErrors(wrong)
+    if (Object.keys(wrong).length) return
+    setForm({ current: '', next: '', again: '' })
+    setDone(true)
   }
 
   return (
-    <div className={styles.page}>
-
-      {/* Role access banner */}
-      <div className={[styles.roleBanner, styles[user?.role]].join(' ')}>
-        <div className={styles.roleBannerIcon}>{user?.role === 'investor' ? '💼' : '🚀'}</div>
+    <Card title="Change password">
+      <form className={styles.form} onSubmit={submit}>
+        <input type="hidden" name="username" value={user.email} autoComplete="username" />
+        <Input label="Current password" type="password" autoComplete="off" value={form.current} onChange={set('current')} error={errors.current} />
         <div>
-          <div className={styles.roleBannerTitle}>
-            {user?.role === 'investor' ? 'Investor Dashboard Access' : 'Entrepreneur Dashboard Access'}
-          </div>
-          <div className={styles.roleBannerSub}>
-            Your account has <strong>{user?.role}</strong> level permissions.
-            {user?.role === 'investor'
-              ? ' You can view all deals, send funds, and manage portfolio.'
-              : ' You can submit proposals, upload documents, and request meetings.'}
-          </div>
+          <Input label="New password" type="password" autoComplete="off" value={form.next} onChange={set('next')} error={errors.next} />
+          <ul className={styles.rules}>
+            {RULES.map(([text, passes]) => {
+              const met = passes(form.next)
+              return <li key={text} className={met ? styles.met : ''}><Check size={14} weight="bold" /> {text}<span className={styles.hidden}>{met ? ', done' : ', not yet'}</span></li>
+            })}
+          </ul>
         </div>
-        <Badge variant={user?.role === 'investor' ? 'investor' : 'entrepreneur'}>
-          {user?.role}
-        </Badge>
+        <Input label="New password again" type="password" autoComplete="off" value={form.again} onChange={set('again')} error={errors.again} />
+        <Button type="submit" full>Change password</Button>
+        <p role="status" className={styles.note}>
+          {done && 'That password passes. This demo does not store passwords, so the old one still works.'}
+        </p>
+      </form>
+    </Card>
+  )
+}
+
+function TwoStep() {
+  const { user } = useAuth()
+  const key = `nexus-2fa-${user.id}`
+  const [step, setStep] = useState(() => { try { return localStorage.getItem(key) ? 'on' : 'off' } catch { return 'off' } })
+  const [secret, setSecret] = useState('')
+  const [picture, setPicture] = useState('')
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!secret) return
+    import('qrcode').then(({ default: QR }) => QR.toDataURL(setupLink(secret, user.email), { margin: 1, width: 360 })).then(setPicture)
+  }, [secret, user])
+
+  const turn = on => {
+    try { if (on) localStorage.setItem(key, 'yes'); else localStorage.removeItem(key) } catch { /* storage is off */ }
+    setStep(on ? 'on' : 'off')
+    setSecret('')
+    setPicture('')
+    setCode('')
+    setError('')
+  }
+
+  const verify = async event => {
+    event.preventDefault()
+    if (await isRightCode(secret, code)) turn(true)
+    else setError('That code is not right. Enter the one your app shows now')
+  }
+
+  return (
+    <Card title="Two-step login" action={<Badge variant={step === 'on' ? 'success' : 'default'}>{step === 'on' ? 'On' : 'Off'}</Badge>}>
+      {step === 'off' && (
+        <div className={styles.twoFA}>
+          <ShieldWarning size={52} weight="duotone" />
+          <p>Ask for a code from your phone as well as the password. You can try it with a real app, like Google Authenticator.</p>
+          <Button onClick={() => { setSecret(createSecret()); setStep('setup') }}>Set it up</Button>
+        </div>
+      )}
+      {step === 'setup' && (
+        <form className={styles.twoFA} onSubmit={verify}>
+          <p>Scan this with an authenticator app, then enter the 6 digits it shows.</p>
+          {picture ? <img src={picture} width="180" height="180" alt="QR code for your authenticator app" /> : <div className={styles.qrWait} />}
+          <p className={styles.secret}>Or type this key: <code>{secret.match(/.{4}/g)?.join(' ')}</code></p>
+          <Field label="6-digit code" error={error}>
+            {p => <input {...p} className={`${p.className} ${styles.code}`} inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required value={code}
+              onChange={e => { setError(''); setCode(e.target.value.replace(/\D/g, '')) }} />}
+          </Field>
+          <div className={styles.buttons}>
+            <Button variant="secondary" onClick={() => turn(false)}>Cancel</Button>
+            <Button type="submit">Turn on</Button>
+          </div>
+        </form>
+      )}
+      {step === 'on' && (
+        <div className={styles.twoFA}>
+          <ShieldCheck size={52} weight="duotone" className={styles.good} />
+          <p>Your code was right, so two-step login is on. The demo login does not ask for it.</p>
+          <Button variant="secondary" onClick={() => turn(false)}>Turn off</Button>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function thisDevice() {
+  const agent = navigator.userAgent
+  const browser = /Edg\//.test(agent) ? 'Edge' : /Firefox\//.test(agent) ? 'Firefox' : /Chrome\//.test(agent) ? 'Chrome' : /Safari\//.test(agent) ? 'Safari' : 'Browser'
+  const system = /Android/.test(agent) ? 'Android' : /iPhone|iPad/.test(agent) ? 'iPhone or iPad' : /Windows/.test(agent) ? 'Windows' : /Mac/.test(agent) ? 'Mac' : 'Linux'
+  return { id: 'here', name: `${browser} on ${system}`, detail: 'Active now', phone: /Android|iPhone/.test(agent), current: true }
+}
+
+function Sessions() {
+  const [sessions, setSessions] = useState(() => [
+    thisDevice(),
+    { id: 's2', name: 'Safari on iPhone', detail: 'Karachi, 2 hours ago', phone: true },
+    { id: 's3', name: 'Firefox on Mac', detail: 'Dubai, yesterday' },
+  ])
+  const [message, setMessage] = useState('')
+
+  return (
+    <Card title="Where you are logged in" className={styles.fullWidth}>
+      <ul className={styles.sessionList}>
+        {sessions.map(s => (
+          <li key={s.id} className={styles.sessionRow}>
+            {s.phone ? <DeviceMobile size={26} weight="duotone" /> : <Desktop size={26} weight="duotone" />}
+            <div className={styles.sessionInfo}>
+              <div className={styles.sessionDevice}>{s.name}</div>
+              <div className={styles.sessionMeta}>{s.detail}</div>
+            </div>
+            {s.current
+              ? <Badge variant="success">This device</Badge>
+              : <Button variant="danger" size="sm" aria-label={`Log out ${s.name}`} onClick={() => { setSessions(list => list.filter(x => x.id !== s.id)); setMessage(`${s.name} is logged out.`) }}>Log out</Button>}
+          </li>
+        ))}
+      </ul>
+      <p role="status" className={styles.note}>{message && <><CheckCircle size={18} weight="fill" /> {message}</>}</p>
+    </Card>
+  )
+}
+
+export function Security() {
+  const { user } = useAuth()
+  const investor = user.role === 'investor'
+  const Icon = investor ? Briefcase : RocketLaunch
+
+  return (
+    <div className={styles.page}>
+      <div className={[styles.roleBanner, styles[user.role]].join(' ')}>
+        <Icon size={30} weight="duotone" />
+        <p>
+          <b>You are here as an {user.role}.</b>{' '}
+          {investor ? 'You can see every deal, fund them and sign terms.' : 'You can follow your round, share documents and meet investors.'}
+        </p>
       </div>
-
       <div className={styles.grid}>
-
-        {/* Password section */}
-        <Card title="Change Password" subtitle="Keep your account secure">
-          {pwSuccess && (
-            <div className={styles.successBanner}>✅ Password updated successfully!</div>
-          )}
-          <div className={styles.formGroup}>
-            <label className={styles.label}>Current Password</label>
-            <input
-              className={styles.input}
-              type="password"
-              placeholder="Enter current password"
-              value={passwords.current}
-              onChange={e => setPasswords(p => ({ ...p, current: e.target.value }))}
-            />
-          </div>
-
-          <div className={styles.formGroup}>
-            <label className={styles.label}>New Password</label>
-            <input
-              className={styles.input}
-              type="password"
-              placeholder="Enter new password"
-              value={passwords.new}
-              onChange={e => setPasswords(p => ({ ...p, new: e.target.value }))}
-            />
-            {/* Strength meter */}
-            {passwords.new.length > 0 && (
-              <div className={styles.strengthMeter}>
-                <div className={styles.strengthBars}>
-                  {[1,2,3,4,5].map(i => (
-                    <div
-                      key={i}
-                      className={styles.strengthBar}
-                      style={{ background: i <= strength ? STRENGTH_COLORS[strength] : 'var(--bg-sunken)' }}
-                    />
-                  ))}
-                </div>
-                <span className={styles.strengthLabel} style={{ color: STRENGTH_COLORS[strength] }}>
-                  {STRENGTH_LABELS[strength]}
-                </span>
-              </div>
-            )}
-            <div className={styles.passwordHints}>
-              <span className={passwords.new.length >= 8 ? styles.hintMet : styles.hint}>✓ At least 8 characters</span>
-              <span className={/[A-Z]/.test(passwords.new) ? styles.hintMet : styles.hint}>✓ One uppercase letter</span>
-              <span className={/[0-9]/.test(passwords.new) ? styles.hintMet : styles.hint}>✓ One number</span>
-              <span className={/[^A-Za-z0-9]/.test(passwords.new) ? styles.hintMet : styles.hint}>✓ One special character</span>
-            </div>
-          </div>
-
-          <div className={styles.formGroup}>
-            <label className={styles.label}>Confirm New Password</label>
-            <input
-              className={styles.input}
-              type="password"
-              placeholder="Confirm new password"
-              value={passwords.confirm}
-              onChange={e => setPasswords(p => ({ ...p, confirm: e.target.value }))}
-            />
-            {passwords.confirm && passwords.new !== passwords.confirm && (
-              <span className={styles.errorMsg}>Passwords do not match</span>
-            )}
-          </div>
-
-          <Button
-            full
-            onClick={handlePasswordSave}
-            disabled={passwords.new !== passwords.confirm || strength < 2}
-          >
-            Update Password
-          </Button>
-        </Card>
-
-        {/* 2FA section */}
-        <Card title="Two-Factor Authentication" subtitle="Add an extra layer of security">
-          {twoFAStep === 'off' && (
-            <div className={styles.twoFAOff}>
-              <div className={styles.twoFAIcon}>🔐</div>
-              <div className={styles.twoFADesc}>
-                2FA is currently <strong>disabled</strong>. Enable it to protect your account with a one-time password.
-              </div>
-              <Button onClick={() => setTwoFAStep('setup')}>Enable 2FA</Button>
-            </div>
-          )}
-
-          {twoFAStep === 'setup' && (
-            <div className={styles.twoFASetup}>
-              <div className={styles.qrCode}>
-                <div className={styles.qrInner}>
-                  <div className={styles.qrGrid}>
-                    {Array(64).fill(0).map((_, i) => (
-                      <div key={i} className={styles.qrCell} style={{ background: Math.random() > 0.5 ? '#7c5cfc' : 'transparent' }} />
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <p className={styles.twoFADesc}>
-                Scan this QR code with your authenticator app (Google Authenticator, Authy), then enter the 6-digit code below.
-              </p>
-              <Button onClick={() => setTwoFAStep('verify')}>I've scanned the code</Button>
-            </div>
-          )}
-
-          {twoFAStep === 'verify' && (
-            <div className={styles.twoFAVerify}>
-              <div className={styles.twoFADesc}>Enter the 6-digit code from your authenticator app:</div>
-              <div className={styles.otpRow}>
-                {otp.map((digit, i) => (
-                  <input
-                    key={i}
-                    id={`otp-${i}`}
-                    className={[styles.otpInput, otpError ? styles.otpError : ''].join(' ')}
-                    type="text"
-                    maxLength={1}
-                    value={digit}
-                    onChange={e => handleOtpChange(i, e.target.value)}
-                    onKeyDown={e => handleOtpKeyDown(i, e)}
-                  />
-                ))}
-              </div>
-              {otpError && <div className={styles.errorMsg}>Invalid code. Try: 123456</div>}
-              <div className={styles.otpActions}>
-                <Button variant="secondary" onClick={() => setTwoFAStep('setup')}>Back</Button>
-                <Button onClick={handleOtpVerify}>Verify Code</Button>
-              </div>
-            </div>
-          )}
-
-          {twoFAStep === 'on' && (
-            <div className={styles.twoFAOn}>
-              <div className={styles.twoFAIcon}>✅</div>
-              <div className={styles.twoFADesc}>
-                2FA is <strong>enabled</strong>. Your account is protected.
-              </div>
-              <Button variant="danger" onClick={() => { setTwoFAStep('off'); setOtp(['','','','','','']) }}>
-                Disable 2FA
-              </Button>
-            </div>
-          )}
-        </Card>
-
-        {/* Active sessions */}
-        <Card title="Active Sessions" subtitle="Devices logged into your account" className={styles.fullWidth}>
-          <div className={styles.sessionList}>
-            {sessions.map(session => (
-              <div key={session.id} className={styles.sessionRow}>
-                <div className={styles.sessionIcon}>
-                  {session.device.includes('iPhone') ? '📱' : '💻'}
-                </div>
-                <div className={styles.sessionInfo}>
-                  <div className={styles.sessionDevice}>
-                    {session.device}
-                    {session.current && <Badge variant="success" size="sm">Current</Badge>}
-                  </div>
-                  <div className={styles.sessionMeta}>{session.location} · {session.time}</div>
-                </div>
-                {!session.current && (
-                  <Button variant="danger" size="sm">Revoke</Button>
-                )}
-              </div>
-            ))}
-          </div>
-        </Card>
-
+        <Password />
+        <TwoStep />
+        <Sessions />
       </div>
     </div>
   )

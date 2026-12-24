@@ -24,7 +24,7 @@ export function Card({
       {(title || action) && (
         <div className={styles.header}>
           <div>
-            {title && <div className={styles.title}>{title}</div>}
+            {title && <h2 className={styles.title}>{title}</h2>}
             {subtitle && <div className={styles.subtitle}>{subtitle}</div>}
           </div>
           {action && <div>{action}</div>}

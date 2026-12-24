@@ -1,51 +1,45 @@
 import { createContext, useContext, useState } from 'react'
+import { DEMO_PASSWORD, USERS } from '../data/seed'
 
+// There is no server behind this demo, so it knows two accounts and keeps you signed in on this browser.
+
+const KEY = 'nexus-user'
 const AuthContext = createContext(null)
 
-// Mock users for development
-const MOCK_USERS = [
-  { id: '1', name: 'Alexandra Chen', email: 'investor@nexus.com', role: 'investor',      avatar: 'AC', company: 'Apex Ventures' },
-  { id: '2', name: 'Marcus Webb',    email: 'founder@nexus.com',  role: 'entrepreneur',  avatar: 'MW', company: 'TechFlow Inc.' },
-]
+function savedUser() {
+  try {
+    const saved = localStorage.getItem(KEY)
+    return USERS.find(u => u.id === saved) ?? null
+  } catch { return null }
+}
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem('nexus-user')
-    return saved ? JSON.parse(saved) : null
-  })
+  const [user, setUser] = useState(savedUser)
+
+  const signIn = next => {
+    setUser(next)
+    try {
+      if (next) localStorage.setItem(KEY, next.id)
+      else localStorage.removeItem(KEY)
+    } catch { /* storage is off */ }
+  }
 
   const login = ({ email, password }) => {
-    const found = MOCK_USERS.find(u => u.email === email)
-    if (found && password.length >= 6) {
-      setUser(found)
-      localStorage.setItem('nexus-user', JSON.stringify(found))
-      return { success: true }
-    }
-    return { success: false, error: 'Invalid credentials' }
+    const found = USERS.find(u => u.email === email.trim().toLowerCase())
+    if (!found || password !== DEMO_PASSWORD) return false
+    signIn(found)
+    return true
   }
 
-  const logout = () => {
-    setUser(null)
-    localStorage.removeItem('nexus-user')
+  const value = {
+    user,
+    login,
+    loginAs: role => signIn(USERS.find(u => u.role === role)),
+    logout: () => signIn(null),
+    switchRole: () => signIn(USERS.find(u => u.id !== user.id)),
   }
 
-  const switchRole = () => {
-    const next = MOCK_USERS.find(u => u.id !== user?.id)
-    if (next) {
-      setUser(next)
-      localStorage.setItem('nexus-user', JSON.stringify(next))
-    }
-  }
-
-  return (
-    <AuthContext.Provider value={{ user, login, logout, switchRole, isAuthenticated: !!user }}>
-      {children}
-    </AuthContext.Provider>
-  )
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 
-export const useAuth = () => {
-  const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider')
-  return ctx
-}
+export const useAuth = () => useContext(AuthContext)
