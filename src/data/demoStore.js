@@ -1,8 +1,8 @@
 // The demo keeps everything in this browser. It has the same actions as onlineStore.js.
-import { createSeed, DEMO_OPENING, DEMO_PEOPLE } from './seed'
+import { createSeed, DEMO_PEOPLE } from './seed'
 import { samplePdf } from '../lib/pdf'
 
-const KEY = 'nexus-demo'
+const KEY = 'nexus-demo-2'
 const TWO_WEEKS = 14 * 24 * 60 * 60 * 1000 // then it starts again, so the dates stay fresh
 
 function load() {
@@ -51,7 +51,6 @@ export function createDemoStore(me) {
     rounds: data.rounds,
     raised: data.raised,
     seen: data.seen[me],
-    opening: DEMO_OPENING[me] ?? 0,
   })
 
   return {
@@ -69,7 +68,7 @@ export function createDemoStore(me) {
       change(d => {
         if (value) d[kind][id] = value
         else delete d[kind][id]
-        if (raises) (d.raised[raises] ??= {})[id] = { by: me, amount: value.amount }
+        if (raises) (d.raised[raises] ??= {})[id] = { by: value.from, amount: value.amount }
         d.activity[crypto.randomUUID()] = { ...activity, by: me, at: new Date().toISOString(), to: parties.filter(p => p !== me) }
       })
     },

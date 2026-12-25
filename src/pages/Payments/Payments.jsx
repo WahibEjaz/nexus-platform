@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { ArrowDownLeft, ArrowUpRight, Bank, CheckCircle, PaperPlaneTilt, PencilSimple, PlusCircle } from '@phosphor-icons/react'
+import { ArrowDownLeft, ArrowUpRight, CheckCircle, PencilSimple } from '@phosphor-icons/react'
 import { useAuth } from '../../context/AuthContext'
-import { BANK, useData } from '../../data/DataContext'
+import { useData } from '../../data/DataContext'
 import { day, money } from '../../lib/format'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -9,36 +9,53 @@ import { Card } from '../../components/ui/Card'
 import { Field } from '../../components/ui/Field'
 import styles from './Payments.module.css'
 
-const VARIANTS = { completed: 'success', pending: 'warning', failed: 'danger' }
+const STATUS = { completed: ['success', 'arrived'], pending: ['warning', 'waiting'], failed: ['danger', 'not received'] }
 const MOST = 1e9
 
-const KINDS = [
-  { id: 'send',     label: 'Send',      Icon: PaperPlaneTilt },
-  { id: 'add',      label: 'Add money', Icon: PlusCircle },
-  { id: 'withdraw', label: 'Withdraw',  Icon: Bank },
-]
-
-function History() {
+function History({ onDone }) {
   const { user } = useAuth()
-  const { payments, person } = useData()
+  const { payments, person, deals, answerPayment, takeBackPayment } = useData()
+  const [busy, setBusy] = useState(false)
+  const run = async (action, message) => { setBusy(true); const saved = await action(); setBusy(false); if (saved !== null) onDone(message) }
+  // Money from an investor counts for the round of the founder who gets it
+  const forRound = p => person(p.from).role === 'investor' && deals.some(d => d.id === user.id)
+
   return (
     <Card title="History">
-      {payments.length === 0 && <p className={styles.empty}>Nothing yet. Add some test money to start.</p>}
+      {payments.length === 0 && <p className={styles.empty}>Nothing yet. When you have sent money to a member, write it down here and they confirm it.</p>}
       <ul className={styles.txTable}>
         {payments.map(p => {
           const incoming = p.to === user.id
           const Icon = incoming ? ArrowDownLeft : ArrowUpRight
+          const [variant, label] = STATUS[p.status]
+          const other = incoming ? person(p.from).company : person(p.to).company
           return (
             <li key={p.id} className={styles.txRow}>
               <span className={[styles.txIcon, incoming ? styles.credit : ''].join(' ')}><Icon size={18} weight="bold" /></span>
               <span className={styles.txInfo}>
                 <span className={styles.txNote}>{p.note}</span>
-                <span className={styles.txMeta}>{incoming ? `From ${person(p.from).company}` : `To ${person(p.to).company}`}, {day(p.date)}</span>
+                <span className={styles.txMeta}>{incoming ? `From ${other}` : `To ${other}`}, {day(p.date)}{p.reference && `, reference ${p.reference}`}</span>
               </span>
-              <Badge variant={VARIANTS[p.status]}>{p.status}</Badge>
-              <span className={[styles.txAmount, incoming ? styles.credit : '', p.status !== 'completed' ? styles.dim : ''].join(' ')}>
+              <Badge variant={variant}>{label}</Badge>
+              <span className={[styles.txAmount, incoming && p.status === 'completed' ? styles.credit : '', p.status !== 'completed' ? styles.dim : ''].join(' ')}>
                 {incoming ? '+' : '-'}{money(p.amount)}
               </span>
+              {p.status === 'pending' && (
+                <span className={styles.txActions}>
+                  {incoming ? (
+                    <>
+                      <span>Is it in your bank account?</span>
+                      <Button size="sm" disabled={busy} onClick={() => run(() => answerPayment(p, true, forRound(p)), `You confirmed ${money(p.amount)} from ${other}.`)}>It arrived</Button>
+                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(() => answerPayment(p, false), `${other} sees that the money did not arrive.`)}>Not received</Button>
+                    </>
+                  ) : (
+                    <>
+                      <span>{other} has not confirmed it yet.</span>
+                      <Button size="sm" variant="secondary" disabled={busy} onClick={() => run(() => takeBackPayment(p), 'The record is gone.')}>Take it back</Button>
+                    </>
+                  )}
+                </span>
+              )}
             </li>
           )
         })}
@@ -48,10 +65,8 @@ function History() {
 }
 
 function PayForm({ start, onPaid }) {
-  const { user } = useAuth()
-  const { pay, balance, others, person, deals } = useData()
-  const [kind, setKind] = useState(start || balance > 0 ? 'send' : 'add')
-  const [form, setForm] = useState({ amount: '', to: start?.to ?? others[0]?.id ?? '', note: start?.note ?? '' })
+  const { recordPayment, others, person } = useData()
+  const [form, setForm] = useState({ amount: '', to: start?.to ?? others[0]?.id ?? '', note: start?.note ?? '', reference: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = name => event => { setError(''); setForm(f => ({ ...f, [name]: event.target.value })) }
@@ -60,43 +75,27 @@ function PayForm({ start, onPaid }) {
     event.preventDefault()
     const amount = Math.round(Number(form.amount) * 100) / 100
     if (!(amount > 0)) { setError('Enter an amount above zero'); return }
-    if (kind !== 'add' && amount > balance) { setError(`You have ${money(balance)}`); return }
     if (amount > MOST) { setError(`The most is ${money(MOST)}`); return }
-    const sides = { send: { from: user.id, to: form.to }, add: { from: BANK, to: user.id }, withdraw: { from: user.id, to: BANK } }[kind]
-    const note = form.note.trim() || { send: 'Payment', add: 'Added to wallet', withdraw: 'Withdrawal' }[kind]
-    const toName = person(sides.to).company
-    // Money from an investor counts for the round of the founder
-    const raises = kind === 'send' && user.role === 'investor' && deals.some(d => d.id === form.to) ? form.to : undefined
+    const toName = person(form.to).company
     setBusy(true)
-    const saved = await pay({ ...sides, amount, note, toName, raises })
+    const saved = await recordPayment({ to: form.to, amount, note: form.note.trim() || 'Payment', reference: form.reference.trim(), toName })
     setBusy(false)
-    if (saved !== null) onPaid(kind === 'add' ? `${money(amount)} is in your wallet.` : `${money(amount)} went to ${toName}.`)
+    if (saved !== null) onPaid(`${toName} sees the ${money(amount)} now and confirms it when the money arrives.`)
   }
 
+  if (!others.length) return <Card title="Record a transfer"><p className={styles.empty}>Nobody else is on Nexus yet. Invite the person you work with from the dashboard.</p></Card>
   return (
-    <Card>
+    <Card title="Record a transfer" subtitle="Send the money from your own bank first. Nexus never touches it, and keeps the record you both agree on.">
       <form className={styles.sendForm} onSubmit={submit} noValidate>
-        <fieldset className={styles.typeGrid}>
-          <legend>What do you want to do?</legend>
-          {KINDS.map(({ id, label, Icon }) => (
-            <label key={id} className={styles.typeBtn}>
-              <input type="radio" name="kind" checked={kind === id} disabled={id === 'send' && !others.length} onChange={() => { setKind(id); setError('') }} />
-              <Icon size={24} weight="duotone" />
-              {label}
-            </label>
-          ))}
-        </fieldset>
-        <Field label="Amount in US dollars" error={error} hint={kind === 'add' ? undefined : `You have ${money(balance)}`}>
+        <Field label="Amount in US dollars" error={error}>
           {p => <input {...p} type="number" inputMode="decimal" min="0" step="any" value={form.amount} onChange={set('amount')} />}
         </Field>
-        {kind === 'send' && (
-          <Field label="To">{p => (
-            <select {...p} value={form.to} onChange={set('to')}>{others.map(o => <option key={o.id} value={o.id}>{o.company}, {o.name}</option>)}</select>
-          )}</Field>
-        )}
-        <Field label="Note (optional)">{p => <input {...p} value={form.note} onChange={set('note')} maxLength={60} />}</Field>
-        <Button type="submit" full disabled={busy}>{KINDS.find(k => k.id === kind).label}{Number(form.amount) > 0 ? ` ${money(Number(form.amount))}` : ''}</Button>
-        <p className={styles.small}>This is test money. No bank or card is involved.</p>
+        <Field label="To" hint="Get the bank details from them in a document or a call.">{p => (
+          <select {...p} value={form.to} onChange={set('to')}>{others.map(o => <option key={o.id} value={o.id}>{o.company}, {o.name}</option>)}</select>
+        )}</Field>
+        <Field label="What is it for?">{p => <input {...p} value={form.note} onChange={set('note')} maxLength={60} />}</Field>
+        <Field label="Bank reference (optional)" hint="So they can find it on their statement.">{p => <input {...p} value={form.reference} onChange={set('reference')} maxLength={40} />}</Field>
+        <Button type="submit" full disabled={busy}>Record{Number(form.amount) > 0 ? ` ${money(Number(form.amount))}` : ' the transfer'}</Button>
       </form>
     </Card>
   )
@@ -138,7 +137,8 @@ function RoundForm({ round, onClose }) {
     event.preventDefault()
     const goal = Math.round(Number(form.goal))
     if (!(goal > 0) || goal > MOST) { setError(`Enter an amount up to ${money(MOST)}`); return }
-    if (await saveRound({ stage: form.stage, sector: form.sector.trim(), goal, about: form.about.trim() }) !== null) onClose()
+    const about = form.about.trim()
+    if (await saveRound({ stage: form.stage, sector: form.sector.trim(), goal, ...(about && { about }) }) !== null) onClose()
   }
 
   return (
@@ -164,7 +164,7 @@ function MyRound() {
   const round = deals.find(d => d.id === user.id)
   if (!round || editing) return <RoundForm round={round} onClose={() => setEditing(false)} />
 
-  const paid = payments.filter(p => p.to === user.id && p.from !== BANK && p.status === 'completed')
+  const paid = payments.filter(p => p.to === user.id && p.status === 'completed')
   return (
     <div className={styles.dealGrid}>
       <Card title={round.company} subtitle={round.sector} action={<Badge variant="brand">{round.stage}</Badge>}>
@@ -173,7 +173,7 @@ function MyRound() {
         <Button variant="secondary" full onClick={() => setEditing(true)}><PencilSimple size={18} /> Change round</Button>
       </Card>
       <Card title="Who paid in">
-        {paid.length === 0 && <p className={styles.empty}>Nobody yet. Investors see your round under Fund a round.</p>}
+        {paid.length === 0 && <p className={styles.empty}>Nobody yet. Investors see your round under Open rounds.</p>}
         <ul className={styles.backers}>
           {paid.map(p => <li key={p.id}><span>{person(p.from).company}<small>{p.note}</small></span><b>{money(p.amount)}</b></li>)}
         </ul>
@@ -184,30 +184,30 @@ function MyRound() {
 
 export function Payments() {
   const { user } = useAuth()
-  const { payments, balance, moneyIn, moneyOut } = useData()
+  const { payments, moneyIn, moneyOut } = useData()
   const [tab, setTab] = useState('history')
   const [start, setStart] = useState(null) // the form can open already filled in
   const [message, setMessage] = useState('')
 
   const TABS = [
     { id: 'history', label: 'History' },
-    { id: 'pay', label: 'Move money' },
-    { id: 'deals', label: user.role === 'investor' ? 'Fund a round' : 'My round' },
+    { id: 'pay', label: 'Record a transfer' },
+    { id: 'deals', label: user.role === 'investor' ? 'Open rounds' : 'My round' },
   ]
 
+  const investor = user.role === 'investor'
   const openTab = (id, prefill = null) => { setTab(id); setStart(prefill); setMessage('') }
 
   return (
     <div className={styles.page}>
       <div className={styles.walletBanner}>
         <div>
-          <div className={styles.walletLabel}>{user.company} wallet, test money</div>
-          <div className={styles.walletAmount}>{money(balance)}</div>
+          <div className={styles.walletLabel}>{investor ? 'You paid out' : 'You received'}</div>
+          <div className={styles.walletAmount}>{money(investor ? moneyOut : moneyIn)}</div>
         </div>
         <dl className={styles.walletStats}>
-          <div><dt>Money in</dt><dd>{money(moneyIn)}</dd></div>
-          <div><dt>Money out</dt><dd>{money(moneyOut)}</dd></div>
-          {payments.some(p => p.status === 'pending') && <div><dt>Pending</dt><dd>{payments.filter(p => p.status === 'pending').length}</dd></div>}
+          <div><dt>{investor ? 'You received' : 'You paid out'}</dt><dd>{money(investor ? moneyIn : moneyOut)}</dd></div>
+          <div><dt>Not confirmed yet</dt><dd>{payments.filter(p => p.status === 'pending').length}</dd></div>
         </dl>
       </div>
 
@@ -219,7 +219,7 @@ export function Payments() {
 
       <div role="status">{message && <p className={styles.successBanner}><CheckCircle size={20} weight="fill" /> {message}</p>}</div>
 
-      {tab === 'history' && <History />}
+      {tab === 'history' && <History onDone={setMessage} />}
       {tab === 'pay' && <PayForm key={start?.to} start={start} onPaid={text => { openTab('history'); setMessage(text) }} />}
       {tab === 'deals' && (user.role === 'investor' ? <Deals onFund={prefill => openTab('pay', prefill)} /> : <MyRound />)}
     </div>

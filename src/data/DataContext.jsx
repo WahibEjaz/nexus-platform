@@ -8,8 +8,6 @@ import { initials, money } from '../lib/format'
 const DataContext = createContext(null)
 export const useData = () => useContext(DataContext)
 
-export const BANK = 'bank' // the other side when money enters or leaves a wallet
-
 const newId = () => crypto.randomUUID()
 const toList = group => Object.entries(group).map(([id, value]) => ({ ...value, id }))
 
@@ -73,11 +71,23 @@ export function DataProvider({ children }) {
         })
       }),
 
-      pay: safe(({ from, to, amount, note, toName, raises }) => store.save({
-        kind: 'payments', id: newId(), raises,
-        parties: [from, to].filter(p => p !== BANK),
-        value: { from, to, amount, note, status: 'completed', date: new Date().toISOString() },
-        activity: { type: 'payment', text: from === BANK ? `added ${money(amount)} to the wallet` : to === BANK ? `withdrew ${money(amount)}` : `sent ${money(amount)} to ${toName}` },
+      // A transfer between two banks is written down by the sender and confirmed by the receiver
+      recordPayment: safe(({ to, amount, note, reference, toName }) => store.save({
+        kind: 'payments', id: newId(), parties: [user.id, to],
+        value: { from: user.id, to, amount, note, status: 'pending', date: new Date().toISOString(), ...(reference && { reference }) },
+        activity: { type: 'payment', text: `recorded a transfer of ${money(amount)} to ${toName}` },
+      })),
+
+      // Only a transfer that arrived counts for the round
+      answerPayment: safe(({ id, ...payment }, arrived, forRound) => store.save({
+        kind: 'payments', id, parties: [user.id, payment.from], raises: arrived && forRound ? user.id : undefined,
+        value: { ...payment, status: arrived ? 'completed' : 'failed' },
+        activity: { type: 'payment', text: arrived ? `confirmed that ${money(payment.amount)} arrived` : `did not receive ${money(payment.amount)}` },
+      })),
+
+      takeBackPayment: safe(({ id, ...payment }) => store.save({
+        kind: 'payments', id, parties: [user.id, payment.to], value: null,
+        activity: { type: 'payment', text: `took back the record of ${money(payment.amount)}` },
       })),
 
       saveRound: safe(store.saveRound),
@@ -90,14 +100,14 @@ export function DataProvider({ children }) {
   const value = useMemo(() => {
     if (!data) return null
     const people = Object.fromEntries(toList(data.people).map(p => [p.id, { ...p, avatar: initials(p.name), online: Boolean(data.online[p.id]) }]))
-    const payments = toList(data.payments).sort((a, b) => b.date.localeCompare(a.date))
+    const payments = toList(data.payments).filter(p => people[p.from] || people[p.to]).filter(p => p.from !== 'bank' && p.to !== 'bank').sort((a, b) => b.date.localeCompare(a.date))
     const done = payments.filter(p => p.status === 'completed')
     const sum = list => list.reduce((total, p) => total + p.amount, 0)
     const moneyIn = sum(done.filter(p => p.to === user.id))
     const moneyOut = sum(done.filter(p => p.from === user.id))
     const activity = toList(data.activity).sort((a, b) => b.at.localeCompare(a.at))
     const notifications = activity.filter(a => a.by !== user.id)
-    const person = id => people[id] ?? (id === BANK ? { id, name: 'Bank account', company: 'Bank account' } : { id, name: 'Former member', company: 'Former member', avatar: '?' })
+    const person = id => people[id] ?? { id, name: 'Former member', company: 'Former member', avatar: '?' }
 
     return {
       ...actions,
@@ -111,7 +121,6 @@ export function DataProvider({ children }) {
       activity,
       notifications,
       unread: notifications.filter(n => n.at > (data.seen ?? '')).length,
-      balance: data.opening + moneyIn - moneyOut,
       moneyIn,
       moneyOut,
     }

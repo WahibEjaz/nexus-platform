@@ -98,46 +98,30 @@
 .roles label:has(:checked) { border-color: var(--color-brand-primary); background: rgba(124, 92, 252, 0.12); }
 .roles label:has(:focus-visible) { outline: 2px solid var(--color-brand-primary); outline-offset: 2px; }
 
-.divider {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin: var(--space-6) 0;
-  color: var(--text-tertiary);
+/* ---- The demo account, small on purpose ---- */
+.demo {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border-color);
   font-size: var(--text-sm);
+  color: var(--text-tertiary);
 }
-.divider::before, .divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--border-color);
-}
-
-.quickLogin {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-}
-
+.demo b { display: block; color: var(--text-primary); }
+.quickLogin { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 .quickBtn {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  min-height: 52px;
-  padding: var(--space-3) var(--space-4);
-  background: var(--bg-elevated);
-  border: 1.5px solid var(--border-control);
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border-control);
   border-radius: var(--radius-lg);
-  text-align: left;
-  transition: border-color var(--transition-base), transform var(--transition-base);
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
 }
-.quickBtn:hover { transform: translateY(-2px); }
-.quickBtn:active { transform: none; }
-.quickBtn b { font-size: var(--text-base); font-weight: var(--weight-semibold); color: var(--text-primary); }
+.quickBtn:hover { background: var(--bg-hover); }
 .investor svg { color: var(--color-investor-text); }
-.investor:hover { border-color: var(--color-investor); }
 .entrepreneur svg { color: var(--color-entrepreneur-text); }
-.entrepreneur:hover { border-color: var(--color-entrepreneur); }
 
 /* ---- Right panel ---- */
 .right {
@@ -210,5 +194,4 @@
 }
 
 @media (max-width: 360px) {
-  .quickBtn { padding-inline: var(--space-2); gap: var(--space-2); }
 }

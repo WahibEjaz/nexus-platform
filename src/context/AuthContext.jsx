@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { DEMO } from '../config'
 import { createDemoStore } from '../data/demoStore'
 import { DEMO_PEOPLE, DEMO_USERS } from '../data/seed'
 import { initials } from '../lib/format'
@@ -18,7 +19,7 @@ const online = () => Promise.all([import('../data/firebase'), import('../data/on
 const demoUser = id => DEMO_PEOPLE[id] && { id, ...DEMO_PEOPLE[id], avatar: initials(DEMO_PEOPLE[id].name) }
 
 export function AuthProvider({ children }) {
-  const [demo, setDemo] = useState(() => keep.get('nexus-demo-user'))   // the id of a demo person
+  const [demo, setDemo] = useState(() => (DEMO ? keep.get('nexus-demo-user') : null))   // the id of a demo person
   const [account, setAccount] = useState(undefined)                      // undefined until Firebase answers
   const [createStore, setCreateStore] = useState(null)
   const [verified, setVerified] = useState(() => keep.get('nexus-verified')) // the account that entered its code here

@@ -25,7 +25,7 @@ export function createOnlineStore(me) {
         data[name] = found.val() ?? (name === 'seen' ? '' : {})
         if (Object.keys(parts).every(part => part in data)) {
           const { home, ...rest } = data
-          onData({ ...rest, meetings: home.meetings ?? {}, documents: home.documents ?? {}, payments: home.payments ?? {}, activity: home.activity ?? {}, opening: 0 })
+          onData({ ...rest, meetings: home.meetings ?? {}, documents: home.documents ?? {}, payments: home.payments ?? {}, activity: home.activity ?? {} })
         }
       }, onError))
       return () => stops.forEach(stop => stop())
@@ -38,7 +38,7 @@ export function createOnlineStore(me) {
         changes[`home/${person}/${kind}/${id}`] = value
         changes[`home/${person}/activity/${event}`] = { ...activity, by: me, at: new Date().toISOString() }
       }
-      if (raises) changes[`raised/${raises}/${id}`] = { by: me, amount: value.amount }
+      if (raises) changes[`raised/${raises}/${id}`] = { by: value.from, amount: value.amount }
       return update(ref(db, 'nexus'), changes)
     },
 

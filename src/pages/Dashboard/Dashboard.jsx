@@ -14,25 +14,30 @@ const ACTIONS = [
   { Icon: CalendarBlank, label: 'Ask for a meeting', path: '/calendar' },
   { Icon: VideoCamera,   label: 'Call somebody', path: '/video-call' },
   { Icon: FileText,      label: 'Upload a document', path: '/documents' },
-  { Icon: Wallet,        label: 'Send a payment', path: '/payments' },
+  { Icon: Wallet,        label: 'Record a transfer', path: '/payments' },
 ]
 
 const WEEK = 7 * 24 * 60 * 60 * 1000
 
 export function Dashboard() {
   const { user } = useAuth()
-  const { live, meetings, documents, payments, deals, activity, balance, others, person } = useData()
+  const { live, meetings, documents, payments, deals, activity, moneyIn, others, person } = useData()
 
   const now = Date.now()
   const coming = meetings.filter(m => new Date(m.end) > now && m.status !== 'declined')
   const thisWeek = coming.filter(m => new Date(m.start) - now < WEEK)
   const toAnswer = coming.filter(m => m.status === 'pending' && m.to === user.id)
   const toSign = documents.filter(d => d.status === 'review' && !d.signatures[user.id])
-  const invested = [...new Set(payments.filter(p => p.from === user.id && deals.some(d => d.id === p.to)).map(p => p.to))]
+  const arrived = payments.filter(p => p.status === 'completed')
+  const funding = arrived.filter(p => p.from === user.id && deals.some(d => d.id === p.to))
+  const invested = [...new Set(funding.map(p => p.to))]
+  const toConfirm = payments.filter(p => p.status === 'pending' && p.to === user.id)
   const round = deals.find(d => d.id === user.id)
 
   const stats = [
-    { label: 'Wallet balance', value: shortMoney(balance), sub: user.company, accent: 'brand' },
+    user.role === 'entrepreneur'
+      ? { label: 'Received', value: shortMoney(moneyIn), sub: toConfirm.length ? `${toConfirm.length} waiting for your answer` : 'Everything is confirmed', accent: 'brand' }
+      : { label: 'Invested', value: shortMoney(funding.reduce((total, p) => total + p.amount, 0)), sub: 'Confirmed by the founders', accent: 'brand' },
     user.role === 'entrepreneur'
       ? { label: 'Raised this round', value: shortMoney(round?.raised ?? 0), sub: round ? `${Math.round(round.raised / round.goal * 100)}% of ${shortMoney(round.goal)}` : 'Open your round in Payments', accent: 'success' }
       : { label: 'Companies funded', value: invested.length, sub: invested.map(id => person(id).company).join(', ') || 'None yet', accent: 'success' },

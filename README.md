@@ -4,24 +4,24 @@ A web app where investors and founders run a deal together: they plan meetings, 
 
 **Live:** https://nexus-platform-beige.vercel.app
 
-Create an account and work with other members, or press **Investor** or **Entrepreneur** under "try the demo" to look around without one.
+Create an account as an investor or a founder and invite the other side. The login page also has a demo account with sample members, for people who only want to look.
 
 ## What you can do
 
 - **Calendar:** ask someone for a meeting. They accept or decline, and both calendars change right away.
 - **Video call:** call a member from the browser, share your screen, and keep talking while you open other pages.
 - **Documents:** upload a PDF up to 3 MB, send it to someone, and sign it by drawing or typing. When both have signed, the PDF you download has a page with the signatures.
-- **Payments:** founders open a funding round and investors put test money in it. The balance and the round change for both sides.
+- **Payments:** founders open a funding round. An investor sends the money from their own bank and records it here, and the founder confirms it when it arrives. Only confirmed money counts for the round.
 - **Security:** change your password, use a code from an authenticator app, and log out other devices.
 
 It works on phones and in dark mode.
 
 ## Good to know
 
-- The money is test money. No payment is ever made.
+- Nexus never moves money. It keeps the record of transfers that both sides agree on.
 - Calls go directly from one browser to the other. Some office and mobile networks block that, and then the call does not connect.
 - The code from the authenticator app is checked in the browser, so it is a second step for the person and not a server rule.
-- The demo runs on sample data saved in your own browser, and the person you call there is simulated.
+- The demo account runs on sample data saved in your own browser, and the person you call there is simulated. Set `DEMO` to `false` in `src/config.js` to take it off the login page.
 
 ## Run it
 

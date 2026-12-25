@@ -10,7 +10,7 @@ const STEPS = [
   { path: '/calendar',   title: 'Calendar',   text: 'Click a day to ask for a meeting. The other person can accept or decline it.' },
   { path: '/video-call', title: 'Video call', text: 'Call somebody who is online. You can share your screen and read documents during the call.' },
   { path: '/documents',  title: 'Documents',  text: 'Upload a PDF, send it to somebody, sign it together and download the signed copy.' },
-  { path: '/payments',   title: 'Payments',   text: 'Send test money or fund a round. The wallet and the history change right away for both sides.' },
+  { path: '/payments',   title: 'Payments',   text: 'Write down a bank transfer or fund a round. The other side confirms when the money arrives, and the round grows.' },
   { path: '/security',   title: 'Security',   text: 'Set up two-step login with a real authenticator app.' },
 ]
 

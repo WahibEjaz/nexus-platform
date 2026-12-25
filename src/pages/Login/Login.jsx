@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Briefcase, CalendarBlank, FileText, RocketLaunch, VideoCamera, Wallet } from '@phosphor-icons/react'
+import { DEMO } from '../../config'
 import { useAuth } from '../../context/AuthContext'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
@@ -11,7 +12,7 @@ const FEATURES = [
   { Icon: CalendarBlank, title: 'Plan meetings',    text: 'Ask for a time, and the other side accepts or declines.' },
   { Icon: VideoCamera,   title: 'Talk on video',    text: 'Call each other and share your screen, inside the app.' },
   { Icon: FileText,      title: 'Sign documents',   text: 'Upload a PDF, sign it together and download the signed copy.' },
-  { Icon: Wallet,        title: 'Follow the round', text: 'See what was paid and how full the round is, with test money.' },
+  { Icon: Wallet,        title: 'Follow the round', text: 'See who paid what, and how full every round is.' },
 ]
 
 export function Login() {
@@ -80,18 +81,14 @@ export function Login() {
             {mode === 'login' && <button type="button" className={styles.link} onClick={() => open('forgot')}>Forgot your password?</button>}
           </form>
 
-          {mode !== 'forgot' && (
-            <>
-              <div className={styles.divider}>or try the demo, no account needed</div>
+          {DEMO && mode === 'login' && (
+            <section className={styles.demo} aria-label="Demo account">
+              <p><b>Demo account</b> Sample members and deals, saved only in your browser.</p>
               <div className={styles.quickLogin}>
-                <button type="button" className={[styles.quickBtn, styles.investor].join(' ')} onClick={() => startDemo('investor')}>
-                  <Briefcase size={24} weight="duotone" /><b>Investor</b>
-                </button>
-                <button type="button" className={[styles.quickBtn, styles.entrepreneur].join(' ')} onClick={() => startDemo('entrepreneur')}>
-                  <RocketLaunch size={24} weight="duotone" /><b>Entrepreneur</b>
-                </button>
+                <button type="button" className={[styles.quickBtn, styles.investor].join(' ')} onClick={() => startDemo('investor')}><Briefcase size={19} weight="duotone" />Investor</button>
+                <button type="button" className={[styles.quickBtn, styles.entrepreneur].join(' ')} onClick={() => startDemo('entrepreneur')}><RocketLaunch size={19} weight="duotone" />Founder</button>
               </div>
-            </>
+            </section>
           )}
         </div>
       </div>

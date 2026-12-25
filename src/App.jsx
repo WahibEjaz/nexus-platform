@@ -47,7 +47,7 @@ function Pages() {
   if (status === 'broken') {
     return (
       <div className="loading" role="alert">
-        <p>Your account could not be loaded. Reload the page, or log out and try the demo.</p>
+        <p>Your account could not be loaded. Reload the page, or log out and in again.</p>
         <Button onClick={logout}>Log out</Button>
       </div>
     )

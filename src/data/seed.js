@@ -11,9 +11,6 @@ export const DEMO_PEOPLE = {
 // The two people a visitor can be
 export const DEMO_USERS = { investor: 'alexandra', entrepreneur: 'marcus' }
 
-// What each wallet had before the payments in the list below
-export const DEMO_OPENING = { alexandra: 4760000, marcus: 344800 }
-
 function at(days, hour = 12, minutes = 0) {
   const date = new Date()
   date.setDate(date.getDate() + days)
@@ -48,12 +45,11 @@ export function createSeed() {
     },
 
     payments: {
-      p1: { amount: 10000,  from: 'alexandra', to: 'marcus',    status: 'completed', date: at(-1), note: 'Milestone payment' },
-      p2: { amount: 75000,  from: 'james',     to: 'alexandra', status: 'failed',    date: at(-1), note: 'Deal deposit' },
-      p3: { amount: 250000, from: 'sarah',     to: 'alexandra', status: 'pending',   date: at(-2), note: 'Portfolio transfer' },
-      p4: { amount: 50000,  from: 'alexandra', to: 'james',     status: 'completed', date: at(-3), note: 'Seed funding' },
-      p5: { amount: 4800,   from: 'marcus',    to: 'bank',      status: 'completed', date: at(-4), note: 'Hosting, yearly' },
-      p6: { amount: 500000, from: 'alexandra', to: 'marcus',    status: 'completed', date: at(-5), note: 'Series A investment' },
+      p1: { amount: 10000,  from: 'alexandra', to: 'marcus',    status: 'pending',   date: at(-1), note: 'Milestone payment', reference: 'APX-2291' },
+      p2: { amount: 75000,  from: 'alexandra', to: 'nadia',     status: 'failed',    date: at(-2), note: 'Deal deposit' },
+      p3: { amount: 25000,  from: 'sarah',     to: 'alexandra', status: 'pending',   date: at(-2), note: 'Share of the legal costs', reference: 'BC-0417' },
+      p4: { amount: 50000,  from: 'alexandra', to: 'james',     status: 'completed', date: at(-3), note: 'Seed investment' },
+      p6: { amount: 500000, from: 'alexandra', to: 'marcus',    status: 'completed', date: at(-5), note: 'Series A investment', reference: 'APX-2280' },
     },
 
     rounds: {
@@ -63,7 +59,7 @@ export function createSeed() {
     },
 
     raised: {
-      marcus: { before: { by: 'sarah', amount: 340000 }, p1: { by: 'alexandra', amount: 10000 }, p6: { by: 'alexandra', amount: 500000 } },
+      marcus: { before: { by: 'sarah', amount: 340000 }, p6: { by: 'alexandra', amount: 500000 } },
       james:  { before: { by: 'sarah', amount: 30000 }, p4: { by: 'alexandra', amount: 50000 } },
       nadia:  { before: { by: 'sarah', amount: 600000 } },
     },
@@ -73,10 +69,10 @@ export function createSeed() {
       a1: { type: 'meeting',  text: 'asked for a meeting: Product demo',         by: 'marcus',    to: ['alexandra'], at: at(0, 0, -100) },
       a2: { type: 'document', text: 'signed Due Diligence Report',               by: 'marcus',    to: ['alexandra'], at: at(-1, 15) },
       a3: { type: 'meeting',  text: 'asked for a meeting: Term sheet follow-up', by: 'alexandra', to: ['marcus'],    at: at(-1, 12) },
-      a4: { type: 'payment',  text: 'sent $10,000 to TechFlow Inc.',             by: 'alexandra', to: ['marcus'],    at: at(-1, 9) },
+      a4: { type: 'payment',  text: 'recorded a transfer of $10,000 to TechFlow Inc.', by: 'alexandra', to: ['marcus'],    at: at(-1, 9) },
       a5: { type: 'document', text: 'sent NDA - TechFlow Inc for signing',       by: 'alexandra', to: ['marcus'],    at: at(-3, 11) },
       a6: { type: 'meeting',  text: 'asked for a meeting: GreenPath pitch',      by: 'james',     to: ['alexandra'], at: at(-3, 10) },
-      a7: { type: 'payment',  text: 'sent $500,000 to TechFlow Inc.',            by: 'alexandra', to: ['marcus'],    at: at(-5, 14) },
+      a7: { type: 'payment',  text: 'confirmed that $500,000 arrived',           by: 'marcus',    to: ['alexandra'],  at: at(-5, 14) },
     },
 
     seen: {}, // when each person last opened their notifications

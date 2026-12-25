@@ -24,11 +24,12 @@ const SECTIONS = [
 
 export function Sidebar({ collapsed, onToggle, menuOpen, onClose }) {
   const { user, isDemo, logout, switchRole } = useAuth()
-  const { meetings, documents, reset } = useData()
+  const { meetings, documents, payments, reset } = useData()
 
   // How many things are waiting for this person
   const waiting = {
     '/calendar': meetings.filter(m => m.status === 'pending' && m.to === user.id).length,
+    '/payments': payments.filter(p => p.status === 'pending' && p.to === user.id).length,
     '/documents': documents.filter(d => d.status === 'review' && !d.signatures[user.id]).length,
   }
 
@@ -80,7 +81,7 @@ export function Sidebar({ collapsed, onToggle, menuOpen, onClose }) {
           {[
             ...(isDemo ? [
               { label: 'Switch role', Icon: Swap, onClick: switchRole },
-              { label: 'Reset demo data', Icon: ArrowCounterClockwise, onClick: reset },
+              { label: 'Reset the demo', Icon: ArrowCounterClockwise, onClick: reset },
             ] : []),
             { label: isDemo ? 'Leave the demo' : 'Log out', Icon: SignOut, onClick: logout },
           ].map(({ label, Icon, onClick }) => (
