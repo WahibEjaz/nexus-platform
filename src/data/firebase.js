@@ -5,7 +5,8 @@ import {
   reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword, signOut, updatePassword, updateProfile,
 } from 'firebase/auth'
 import {
-  connectDatabaseEmulator, getDatabase, onDisconnect, onValue, ref, remove, serverTimestamp, set, update,
+  connectDatabaseEmulator, forceWebSockets, getDatabase, onDisconnect, onValue, ref, remove, serverTimestamp,
+  set, update,
 } from 'firebase/database'
 
 // These values are public by design. The rules in database.rules.json protect the data.
@@ -18,6 +19,8 @@ const app = initializeApp({
 })
 
 export const auth = getAuth(app)
+// WebSockets only. The other way in loads scripts from outside, and the Content-Security-Policy refuses those.
+forceWebSockets()
 export const db = getDatabase(app)
 
 // For tests on your own computer: VITE_EMULATOR=1 npm run dev
